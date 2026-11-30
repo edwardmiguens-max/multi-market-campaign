@@ -2033,10 +2033,12 @@
             </button>
             <div class="artist-selector-actions">
                 <button type="button" class="atl-btn atl-btn-secondary artist-clear-btn" id="btn-clear-artist">Clear artists</button>
-                <button type="button" class="atl-btn atl-btn-secondary artist-refresh-btn" id="btn-refresh-sheet" title="Reload FY27 only when prior years are cached">Refresh FY27</button>
-                <button type="button" class="atl-btn atl-btn-secondary artist-refresh-btn" id="btn-refresh-all-fy" title="Reload FY23–FY27 from Google Sheets">Refresh all FY tabs</button>
+                <button type="button" class="atl-btn atl-btn-secondary artist-refresh-btn" id="btn-upload-sheet" title="Upload Monday Excel (.xlsx) and publish to Atlantic &amp; Warner indexes">Upload sheet</button>
+                <button type="button" class="atl-btn atl-btn-secondary artist-refresh-btn" id="btn-refresh-sheet" title="Pull the latest shared feed published from this index">Refresh</button>
+                <input type="file" id="sheet-upload-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
             </div>
         </div>
+        <p class="atl-overview-note" style="margin:-0.65rem 0 1.15rem;padding:0 0.25rem;">Monday process: download the D2C workbook as <strong>Excel (.xlsx)</strong>, then <strong>Upload sheet</strong> here. That publish feeds Atlantic and Warner Records indexes. Use <strong>Refresh</strong> to pull the latest shared feed.</p>
 
         <!-- Selected period mirrors snapshot filters (Period + Product + Market/Store/Rep/Label + artists). -->
         <div class="period-stack" id="selected-period-stack">
@@ -3748,6 +3750,11 @@
     const IDB_NAME = 'wmx-shipped-sales-staging';
     const IDB_STORE = 'feeds';
     const IDB_VERSION = 1;
+    // Shared Monday feed — same project as Sales reports (anon key already used on this page).
+    const SB_URL = 'https://obrjpgucgcrclukkvook.supabase.co';
+    const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9icmpwZ3VjZ2NyY2x1a2t2b29rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4MzM1OTksImV4cCI6MjA5NzQwOTU5OX0.tN2DmXRTjcvR1azRcvILTxNZEViXkIutVlqYBhbPOq8';
+    const SHARED_FEED_ID = 'latest';
+    const SHARED_FEED_CHUNK_SIZE = 4000;
     const GOOGLE_SHEET = {
         id: '1gN-eVa7eLzX7i75CSvK_ZoMb02voQ9tl6CVwAHylUiE',
         // One tab per financial year in the final workbook.
@@ -4475,109 +4482,295 @@
         return GOOGLE_SHEET.tabs.find(t => /FY\s*27/i.test(t.name || '')) || null;
     }
 
-    async function loadFromGoogleSheet(options = {}) {
-        const silent = !!options.silent;
-        const forceFull = !!options.full;
-        const fy27Tab = findFy27Tab();
-        const incremental = !forceFull && weeklyRows.length > 0 && !!fy27Tab;
-        const modeLabel = incremental ? 'FY27 only' : 'all FY tabs';
-        setStatus(incremental ? 'Refreshing FY27…' : 'Refreshing all FY tabs…');
-        const btn = document.getElementById('btn-refresh-sheet');
-        const btnAll = document.getElementById('btn-refresh-all-fy');
+    function sbHeaders(prefer) {
+        const headers = {
+            apikey: SB_KEY,
+            Authorization: 'Bearer ' + SB_KEY,
+            'Content-Type': 'application/json'
+        };
+        if (prefer) headers.Prefer = prefer;
+        return headers;
+    }
+
+    function ensureXlsxLib() {
+        if (typeof XLSX !== 'undefined' && XLSX.utils) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[data-wmx-xlsx]');
+            if (existing) {
+                existing.addEventListener('load', () => resolve());
+                existing.addEventListener('error', () => reject(new Error('SheetJS failed to load')));
+                return;
+            }
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+            s.async = true;
+            s.dataset.wmxXlsx = '1';
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error('SheetJS failed to load from CDN'));
+            document.head.appendChild(s);
+        });
+    }
+
+    function findWorkbookSheetName(wb, tabName) {
+        const names = wb.SheetNames || [];
+        if (names.includes(tabName)) return tabName;
+        const want = String(tabName || '').toLowerCase().replace(/\s+/g, ' ').trim();
+        const exact = names.find(n => String(n).toLowerCase().replace(/\s+/g, ' ').trim() === want);
+        if (exact) return exact;
+        const fy = want.match(/fy\s*(\d{2})/i);
+        if (!fy) return null;
+        return names.find(n => new RegExp('fy\\s*' + fy[1], 'i').test(n)) || null;
+    }
+
+    function sheetToMatrix(sheet) {
+        return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
+    }
+
+    function readFileAsArrayBuffer(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error || new Error('Could not read file'));
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    async function publishShippedFeedToSupabase({ rows, sourceFilename }) {
+        const slim = slimRows(rows || []);
+        const chunkCount = Math.max(1, Math.ceil(slim.length / SHARED_FEED_CHUNK_SIZE) || 1);
+        const uploadedAt = new Date().toISOString();
+        const metaRes = await fetch(SB_URL + '/rest/v1/shipped_sales_feed', {
+            method: 'POST',
+            headers: sbHeaders('resolution=merge-duplicates,return=minimal'),
+            body: JSON.stringify({
+                id: SHARED_FEED_ID,
+                uploaded_at: uploadedAt,
+                source_filename: sourceFilename || null,
+                row_count: slim.length,
+                chunk_count: slim.length ? Math.ceil(slim.length / SHARED_FEED_CHUNK_SIZE) : 0,
+                note: 'Published from WMX D2C Index'
+            })
+        });
+        if (!metaRes.ok) {
+            const text = await metaRes.text().catch(() => '');
+            throw new Error('Could not publish feed meta (' + metaRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+        }
+        const delRes = await fetch(
+            SB_URL + '/rest/v1/shipped_sales_feed_chunks?feed_id=eq.' + encodeURIComponent(SHARED_FEED_ID),
+            { method: 'DELETE', headers: sbHeaders('return=minimal') }
+        );
+        if (!delRes.ok) {
+            const text = await delRes.text().catch(() => '');
+            throw new Error('Could not clear previous feed chunks (' + delRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+        }
+        for (let i = 0; i < slim.length; i += SHARED_FEED_CHUNK_SIZE) {
+            const chunkIndex = Math.floor(i / SHARED_FEED_CHUNK_SIZE);
+            const chunk = slim.slice(i, i + SHARED_FEED_CHUNK_SIZE);
+            setStatus('Publishing shared feed… chunk ' + (chunkIndex + 1) + '/' + chunkCount);
+            const chunkRes = await fetch(SB_URL + '/rest/v1/shipped_sales_feed_chunks', {
+                method: 'POST',
+                headers: sbHeaders('return=minimal'),
+                body: JSON.stringify({
+                    feed_id: SHARED_FEED_ID,
+                    chunk_index: chunkIndex,
+                    rows: chunk
+                })
+            });
+            if (!chunkRes.ok) {
+                const text = await chunkRes.text().catch(() => '');
+                throw new Error('Could not publish chunk ' + chunkIndex + ' (' + chunkRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+            }
+        }
+        return { uploadedAt, rowCount: slim.length, chunkCount: slim.length ? Math.ceil(slim.length / SHARED_FEED_CHUNK_SIZE) : 0 };
+    }
+
+    async function fetchShippedFeedFromSupabase() {
+        // ~260k rows / ~8MB — never pull all chunks in one query (statement timeout).
+        const FETCH_BATCH = 3;
+        const metaRes = await fetch(
+            SB_URL + '/rest/v1/shipped_sales_feed?id=eq.' + encodeURIComponent(SHARED_FEED_ID) +
+            '&select=id,uploaded_at,source_filename,row_count,chunk_count',
+            { headers: sbHeaders() }
+        );
+        if (!metaRes.ok) {
+            const text = await metaRes.text().catch(() => '');
+            throw new Error('Could not read shared feed (' + metaRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+        }
+        const metaRows = await metaRes.json();
+        const meta = Array.isArray(metaRows) ? metaRows[0] : null;
+        if (!meta) throw new Error('No shared feed published yet — upload on the WMX index first');
+
+        let chunkCount = Number(meta.chunk_count) || 0;
+        if (!chunkCount) {
+            const idxRes = await fetch(
+                SB_URL + '/rest/v1/shipped_sales_feed_chunks?feed_id=eq.' + encodeURIComponent(SHARED_FEED_ID) +
+                '&select=chunk_index&order=chunk_index.desc&limit=1',
+                { headers: sbHeaders() }
+            );
+            if (idxRes.ok) {
+                const idxRows = await idxRes.json();
+                if (idxRows && idxRows[0] && idxRows[0].chunk_index != null) {
+                    chunkCount = Number(idxRows[0].chunk_index) + 1;
+                }
+            }
+        }
+        if (!chunkCount) throw new Error('Shared feed has no chunks yet');
+
+        const byIndex = new Map();
+        for (let start = 0; start < chunkCount; start += FETCH_BATCH) {
+            const end = Math.min(start + FETCH_BATCH - 1, chunkCount - 1);
+            setStatus('Pulling shared feed… ' + (start + 1) + '–' + (end + 1) + '/' + chunkCount);
+            const chunkRes = await fetch(
+                SB_URL + '/rest/v1/shipped_sales_feed_chunks?feed_id=eq.' + encodeURIComponent(SHARED_FEED_ID) +
+                '&chunk_index=gte.' + start + '&chunk_index=lte.' + end +
+                '&select=chunk_index,rows&order=chunk_index.asc',
+                { headers: sbHeaders() }
+            );
+            if (!chunkRes.ok) {
+                const text = await chunkRes.text().catch(() => '');
+                throw new Error('Could not read feed chunks (' + chunkRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+            }
+            const batch = await chunkRes.json();
+            (batch || []).forEach(ch => {
+                if (ch && ch.chunk_index != null) byIndex.set(Number(ch.chunk_index), ch.rows || []);
+            });
+        }
+
+        const slim = [];
+        for (let i = 0; i < chunkCount; i++) {
+            const rows = byIndex.get(i);
+            if (!rows) throw new Error('Shared feed missing chunk ' + i);
+            if (Array.isArray(rows)) rows.forEach(r => slim.push(r));
+        }
+        return {
+            savedAt: meta.uploaded_at ? String(meta.uploaded_at) : '',
+            sourceFilename: meta.source_filename || '',
+            rowCount: Number(meta.row_count) || slim.length,
+            rows: slim
+        };
+    }
+
+    function applyWeeklyRowsFromFeed(hydrated, savedAt, statusPrefix) {
+        weeklyRows = hydrated;
+        monthlyRows = [];
+        return persistFeed('weekly').then(saved => {
+            rebuildRows();
+            selectedArtists = new Set();
+            populateFilterOptions();
+            updateCustomRangeVisibility();
+            renderAll();
+            runWmxDebugSmokeCheck();
+            const when = formatSavedAt(savedAt);
+            setStatus(
+                (statusPrefix || 'Loaded') +
+                (when ? (' ' + when) : '') +
+                ' · ' + hydrated.length.toLocaleString() + ' rows' +
+                (saved ? '' : ' · could not save locally'),
+                saved ? 'ok' : 'err'
+            );
+            return saved;
+        });
+    }
+
+    /** Full replace from Monday Excel download; publishes shared feed for Atlantic / Warner. */
+    async function loadFromExcelUpload(file) {
+        if (!file) return false;
+        const btn = document.getElementById('btn-upload-sheet');
+        const btnRefresh = document.getElementById('btn-refresh-sheet');
         if (btn) btn.disabled = true;
-        if (btnAll) btnAll.disabled = true;
+        if (btnRefresh) btnRefresh.disabled = true;
+        setStatus('Reading Excel…');
         try {
-            const tabsToLoad = incremental ? [fy27Tab] : GOOGLE_SHEET.tabs;
+            await ensureXlsxLib();
+            if (typeof XLSX === 'undefined') throw new Error('SheetJS is not available');
+            const buffer = await readFileAsArrayBuffer(file);
+            const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
             const allRows = [];
             const loadedTabs = [];
             const skippedTabs = [];
             const unmappedLists = [];
-            const seenSigs = new Set();
 
-            setStatus((incremental ? 'Refreshing FY27…' : 'Refreshing all FY tabs…') + ' (' + tabsToLoad.length + ')');
-            const settled = await Promise.allSettled(tabsToLoad.map(async (tab) => {
-                const result = await fetchGoogleSheetTabJsonp(tab);
-                return { tab, result };
-            }));
-
-            for (let i = 0; i < settled.length; i++) {
-                const tab = tabsToLoad[i];
-                const item = settled[i];
-                if (item.status !== 'fulfilled') {
-                    console.warn('Sheet tab load failed:', tab, item.reason);
-                    if (tab.required) throw item.reason;
-                    skippedTabs.push(tab.name || String(tab.gid));
+            for (let i = 0; i < GOOGLE_SHEET.tabs.length; i++) {
+                const tab = GOOGLE_SHEET.tabs[i];
+                const sheetName = findWorkbookSheetName(wb, tab.name);
+                if (!sheetName) {
+                    skippedTabs.push(tab.name + (tab.required ? ' (missing)' : ' (not found)'));
                     continue;
                 }
                 try {
-                    const result = item.value.result;
-                    const fingerprint = result.sig || ('rows:' + result.rawRowCount);
-                    if (fingerprint && seenSigs.has(fingerprint)) {
-                        skippedTabs.push((tab.name || tab.gid) + ' (not present yet)');
-                        continue;
-                    }
-                    if (fingerprint) seenSigs.add(fingerprint);
-                    const parsed = parseDataMatrix(result.matrix, 'sheet');
+                    const matrix = sheetToMatrix(wb.Sheets[sheetName]);
+                    const parsed = parseDataMatrix(matrix, 'sheet');
                     if (parsed.unmappedLabels?.length) unmappedLists.push(parsed.unmappedLabels);
                     if (!parsed.rows.length) {
-                        skippedTabs.push((tab.name || tab.gid) + ' (0 WMX label rows)');
+                        skippedTabs.push(sheetName + ' (0 WMX label rows)');
                         continue;
                     }
                     parsed.rows.forEach(r => allRows.push(r));
-                    loadedTabs.push(tab.name || String(tab.gid));
+                    loadedTabs.push(sheetName);
                 } catch (tabErr) {
-                    console.warn('Sheet tab parse failed:', tab, tabErr);
+                    console.warn('Excel tab parse failed:', sheetName, tabErr);
                     if (tab.required) throw tabErr;
-                    skippedTabs.push(tab.name || String(tab.gid));
+                    skippedTabs.push((sheetName || tab.name) + ' (parse error)');
                 }
             }
+
             if (!allRows.length) {
-                throw new Error(incremental
-                    ? 'No WMX label rows found in FY27 Data'
-                    : 'No WMX label rows found across FY tabs in the Google Sheet');
-            }
-            if (incremental) {
-                const range = fyMonthRangeFromTabName(fy27Tab.name) || { start: '2026-10', end: '2027-09' };
-                const retained = weeklyRows.filter(r => {
-                    const month = String(r.month || '');
-                    return !month || month < range.start || month > range.end;
-                });
-                weeklyRows = retained.concat(allRows);
-            } else {
-                weeklyRows = allRows;
-            }
-            monthlyRows = [];
-            const savedAt = new Date().toISOString();
-            const saved = await persistFeed('weekly');
-            const merge = rebuildRows();
-            selectedArtists = new Set();
-            populateFilterOptions();
-            updateCustomRangeVisibility();
-            renderUnmappedLabelDiag(mergeUnmappedLabels(unmappedLists));
-            renderAll();
-            runWmxDebugSmokeCheck();
-            if (saved) {
-                const when = formatSavedAt(savedAt);
-                setStatus(
-                    (when ? ('Last refreshed ' + when) : 'Last refreshed') +
-                    ' · ' + modeLabel +
-                    (loadedTabs.length ? ' · ' + loadedTabs.join(', ') : ''),
-                    'ok'
+                throw new Error(
+                    'No WMX label rows found in the Excel file. Expected tabs like FY23 Data–FY27 Data.' +
+                    (skippedTabs.length ? ' Skipped: ' + skippedTabs.join(', ') : '')
                 );
-            } else {
-                setStatus('Refreshed (' + modeLabel + ') — could not save locally', 'err');
             }
+
+            setStatus('Publishing shared feed…');
+            const published = await publishShippedFeedToSupabase({
+                rows: allRows,
+                sourceFilename: file.name || ''
+            });
+            renderUnmappedLabelDiag(mergeUnmappedLabels(unmappedLists));
+            await applyWeeklyRowsFromFeed(
+                allRows,
+                published.uploadedAt,
+                'Published' +
+                (loadedTabs.length ? ' · ' + loadedTabs.join(', ') : '') +
+                (skippedTabs.length ? ' · skipped ' + skippedTabs.length : '')
+            );
             return true;
         } catch (err) {
             console.error(err);
-            setStatus('Refresh failed (' + modeLabel + ')', 'err');
-            if (!silent) {
-                /* status already shown */
-            }
+            setStatus('Upload failed: ' + (err && err.message ? err.message : 'unknown error'), 'err');
             return false;
         } finally {
             if (btn) btn.disabled = false;
-            if (btnAll) btnAll.disabled = false;
+            if (btnRefresh) btnRefresh.disabled = false;
+        }
+    }
+
+    /** Pull the latest WMX-published shared feed into this browser. */
+    async function loadFromSharedFeed(options = {}) {
+        const silent = !!options.silent;
+        const btn = document.getElementById('btn-refresh-sheet');
+        const btnUpload = document.getElementById('btn-upload-sheet');
+        if (btn) btn.disabled = true;
+        if (btnUpload) btnUpload.disabled = true;
+        setStatus('Pulling shared feed…');
+        try {
+            const feed = await fetchShippedFeedFromSupabase();
+            const hydrated = hydrateRows(feed.rows || []);
+            if (!hydrated.length) throw new Error('Shared feed is empty');
+            await applyWeeklyRowsFromFeed(
+                hydrated,
+                feed.savedAt,
+                'Refreshed from shared feed' + (feed.sourceFilename ? ' · ' + feed.sourceFilename : '')
+            );
+            return true;
+        } catch (err) {
+            console.error(err);
+            setStatus('Refresh failed: ' + (err && err.message ? err.message : 'unknown error'), 'err');
+            if (!silent) { /* status already shown */ }
+            return false;
+        } finally {
+            if (btn) btn.disabled = false;
+            if (btnUpload) btnUpload.disabled = false;
         }
     }
 
@@ -5659,11 +5852,17 @@
         }
     }
 
-    document.getElementById('btn-refresh-sheet')?.addEventListener('click', () => {
-        loadFromGoogleSheet({ silent: false });
+    document.getElementById('btn-upload-sheet')?.addEventListener('click', () => {
+        document.getElementById('sheet-upload-input')?.click();
     });
-    document.getElementById('btn-refresh-all-fy')?.addEventListener('click', () => {
-        loadFromGoogleSheet({ silent: false, full: true });
+    document.getElementById('sheet-upload-input')?.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        await loadFromExcelUpload(file);
+    });
+    document.getElementById('btn-refresh-sheet')?.addEventListener('click', () => {
+        loadFromSharedFeed({ silent: false });
     });
     document.getElementById('btn-artists-shipped').addEventListener('click', openArtistModal);
     document.getElementById('btn-close-artist-modal').addEventListener('click', closeArtistModal);
@@ -5709,7 +5908,8 @@
         if (restored.ok) {
             setLastRefreshedStatus(restored.savedAt, 'ok');
         } else {
-            setStatus('Click Refresh to load data', 'err');
+            setStatus('Upload sheet (Monday) or Refresh to pull the shared feed', 'err');
+            await loadFromSharedFeed({ silent: true });
         }
         runWmxDebugSmokeCheck();
     })();
