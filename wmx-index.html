@@ -4,7 +4,7 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WMX D2C — All Labels Campaign Reports</title>
+    <title>WMX D2C — STAGING (do not publish)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,500;0,600;0,700;0,800;1,500&family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
@@ -263,6 +263,10 @@
             color: var(--atl-black);
         }
         .artist-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 5.75rem;
             font-size: 0.625rem;
             font-weight: 700;
             text-transform: uppercase;
@@ -273,20 +277,28 @@
             padding: 0.15rem 0.5rem;
             border-radius: 9999px;
             white-space: nowrap;
+            box-sizing: border-box;
         }
         .artist-summary-end {
-            display: flex;
-            flex-wrap: wrap;
+            display: grid;
+            grid-template-columns: auto 5.75rem;
             align-items: center;
-            justify-content: flex-end;
-            gap: 0.35rem 0.5rem;
+            justify-content: end;
+            column-gap: 0.85rem;
+            margin-left: auto;
+            flex-shrink: 0;
         }
         .artist-kpis {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.35rem 0.65rem;
+            display: grid;
+            grid-template-columns: 5.5rem 7.75rem 5.5rem;
+            column-gap: 0.75rem;
+            align-items: start;
             font-size: 0.625rem;
             color: var(--atl-black);
+        }
+        .artist-kpis > div {
+            text-align: right;
+            min-width: 0;
         }
         .artist-kpis .metric-label {
             display: block;
@@ -294,10 +306,14 @@
             text-transform: uppercase;
             letter-spacing: 0.05em;
             opacity: 0.65;
+            white-space: nowrap;
         }
         .artist-kpis .metric-value {
+            display: block;
             font-weight: 700;
             font-size: 0.6875rem;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
         .v2-pill {
             font-size: 0.5625rem;
@@ -331,8 +347,9 @@
         }
         .report-row {
             display: grid;
-            grid-template-columns: minmax(0, 1.4fr) auto auto auto auto;
-            gap: 0.65rem;
+            /* Name | Tags | Orders | Revenue | Last updated + actions — fixed metric tracks so rows align */
+            grid-template-columns: minmax(0, 1fr) 5.25rem 5.75rem 8.25rem 13.5rem;
+            gap: 0.65rem 0.85rem;
             align-items: center;
             padding: 0.85rem;
             border-top: 1px solid var(--atl-border);
@@ -340,8 +357,20 @@
             background: var(--atl-white);
         }
         .report-row:first-child { border-top: none; }
+        .report-row > :nth-child(3),
+        .report-row > :nth-child(4) {
+            text-align: right;
+        }
+        .report-row > :nth-child(3) .metric-value,
+        .report-row > :nth-child(4) .metric-value,
+        .report-row > :nth-child(5) .metric-value {
+            display: block;
+            white-space: nowrap;
+        }
         @media (max-width: 900px) {
             .report-row { grid-template-columns: 1fr; gap: 0.35rem; }
+            .report-row > :nth-child(3),
+            .report-row > :nth-child(4) { text-align: left; }
             .atl-header { flex-direction: column; align-items: flex-start; }
         }
         .report-name {
@@ -818,11 +847,39 @@
             background-position: right 0.45rem center;
         }
         .atl-filter input[type="month"] {
-            min-width: 9.5rem;
+            min-width: 8.75rem;
+            max-width: 11rem;
             padding-right: 0.55rem;
         }
         .atl-filter-group .custom-range[hidden] {
             display: none !important;
+        }
+        /* Custom period: keep main filters on one row; Start–End on a dedicated strip below */
+        #shipped-overview-filters {
+            align-items: flex-end;
+        }
+        #shipped-overview-filters .custom-range-row {
+            flex: 1 1 100%;
+            margin-left: 0;
+            align-items: flex-end;
+            gap: 0.55rem;
+            padding-top: 0.55rem;
+            border-top: 1px solid var(--atl-border);
+        }
+        #shipped-overview-filters .custom-range-row[hidden] {
+            display: none !important;
+        }
+        #shipped-overview-filters .custom-range-row .atl-filter {
+            min-width: 0;
+        }
+        #shipped-overview-filters .custom-range-sep {
+            display: inline-flex;
+            align-items: center;
+            height: 2.05rem;
+            padding-bottom: 0.05rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--atl-muted);
         }
         .atl-filter select:focus,
         .atl-filter input[type="month"]:focus {
@@ -1195,17 +1252,48 @@
             letter-spacing: 0.06em;
             text-transform: uppercase;
             color: var(--atl-muted);
-            padding: 0 0.35rem 0.5rem 0;
+            padding: 0 0.4rem 0.55rem 0;
             border-bottom: 1px solid var(--atl-border);
+            height: 1.6rem;
+            box-sizing: border-box;
+            vertical-align: bottom;
         }
         .rank-card th.num,
         .rank-card td.num { text-align: right; }
+        .rank-card th:last-child,
+        .rank-card td:last-child { padding-right: 0; }
+        .rank-card tbody tr { height: 2.85rem; }
         .rank-card td {
-            padding: 0.5rem 0.35rem 0.5rem 0;
+            padding: 0.45rem 0.4rem 0.45rem 0;
             border-bottom: 1px solid rgba(18, 18, 18, 0.06);
             vertical-align: middle;
+            height: 2.85rem;
+            box-sizing: border-box;
         }
         .rank-card tr:last-child td { border-bottom: none; }
+        /* Keep Artists | Products pair visually locked together */
+        #selected-rank-tables {
+            align-items: stretch;
+        }
+        #selected-rank-tables .rank-card {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        #selected-rank-tables .rank-card-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        #selected-rank-tables .rank-card-body > table {
+            flex: 1;
+        }
+        #selected-rank-tables .rank-card .artist-cell {
+            min-height: 1.55rem;
+        }
+        #selected-rank-tables .rank-card table.product-rank-table .product-artist {
+            line-height: 1.3;
+        }
         .artist-selector-bar {
             display: flex;
             flex-wrap: wrap;
@@ -1648,7 +1736,7 @@
     </style>
 </head>
 <body>
-    <div class="atl-page">
+<div class="atl-page">
         <header class="atl-header">
             <img class="atl-brand-mark" src="assets/wmx-logo.png" alt="WMX" width="154" height="38" decoding="async">
             <div class="atl-header-copy">
@@ -1679,7 +1767,7 @@
                     <div class="atl-filter">
                         <label for="filter-product">Product category</label>
                         <select id="filter-product" aria-label="Filter by product category">
-                            <option value="all">All</option>
+                            <option value="all" selected>All</option>
                             <option value="music">Music</option>
                             <option value="merch">Merch</option>
                         </select>
@@ -1796,15 +1884,15 @@
                 <div class="atl-currency-bar">
                     <label for="shipped-currency-select">Currency</label>
                     <select id="shipped-currency-select" aria-label="View shipped sales in currency"></select>
-                    <span class="atl-currency-note" id="shipped-currency-note" hidden>Converted from GBP</span>
+                    <span class="atl-currency-note" id="shipped-currency-note" hidden>Converted from EUR</span>
                 </div>
             </div>
-            <div class="atl-overview-filters">
+            <div class="atl-overview-filters" id="shipped-overview-filters">
                 <div class="atl-filter-group snapshot">
                     <div class="atl-filter">
                         <label for="shipped-filter-product">Product category</label>
                         <select id="shipped-filter-product">
-                            <option value="all">All</option>
+                            <option value="all" selected>All</option>
                             <option value="music">Music</option>
                             <option value="merch">Merch</option>
                         </select>
@@ -1822,21 +1910,13 @@
                             <option value="custom">Custom</option>
                         </select>
                     </div>
-                    <div class="atl-filter custom-range" id="custom-start-wrap" hidden>
-                        <label for="shipped-filter-custom-start">Start</label>
-                        <input type="month" id="shipped-filter-custom-start" aria-label="Custom period start">
-                    </div>
-                    <div class="atl-filter custom-range" id="custom-end-wrap" hidden>
-                        <label for="shipped-filter-custom-end">End</label>
-                        <input type="month" id="shipped-filter-custom-end" aria-label="Custom period end">
-                    </div>
                 </div>
                 <div class="atl-filter-group global">
                     <div class="atl-filter">
                         <label for="shipped-filter-market">Market</label>
                         <select id="shipped-filter-market">
-                            <option value="all">All</option>
-                            <option value="uk" selected>UK</option>
+                            <option value="all" selected>All</option>
+                            <option value="uk">UK</option>
                             <option value="eu">EU</option>
                             <option value="row">ROW</option>
                         </select>
@@ -1850,12 +1930,6 @@
                             <option value="rhino">Rhino Store</option>
                         </select>
                     </div>
-                    <div class="atl-filter">
-                        <label for="shipped-filter-rep">Rep owner</label>
-                        <select id="shipped-filter-rep">
-                            <option value="all">All</option>
-                        </select>
-                    </div>
                     <div class="atl-filter atl-filter-label">
                         <label for="shipped-filter-label">Label</label>
                         <select id="shipped-filter-label" aria-label="Filter by record label">
@@ -1867,6 +1941,17 @@
                             <option value="rhino">Rhino</option>
                             <option value="thirdparty">Third Party</option>
                         </select>
+                    </div>
+                </div>
+                <div class="atl-filter-group custom-range-row" id="custom-range-row" hidden>
+                    <div class="atl-filter custom-range" id="custom-start-wrap">
+                        <label for="shipped-filter-custom-start">Start</label>
+                        <input type="month" id="shipped-filter-custom-start" aria-label="Custom period start">
+                    </div>
+                    <span class="custom-range-sep" aria-hidden="true">to</span>
+                    <div class="atl-filter custom-range" id="custom-end-wrap">
+                        <label for="shipped-filter-custom-end">End</label>
+                        <input type="month" id="shipped-filter-custom-end" aria-label="Custom period end">
                     </div>
                 </div>
             </div>
@@ -1886,12 +1971,6 @@
                 <div class="atl-kpi">
                     <span class="atl-kpi-label">Star product - revenue</span>
                     <span class="atl-kpi-value product" id="kpi-star">—</span>
-                </div>
-            </div>
-            <div class="atl-top-stores">
-                <h3>Top 5 artists shipped</h3>
-                <div id="top-artists-body">
-                    <div class="atl-top-stores-empty">Waiting for shipped sales data…</div>
                 </div>
             </div>
         </section>
@@ -1933,7 +2012,9 @@
                     <canvas id="fy-chart-canvas" role="img" aria-label="Shipped sales by month, one line per financial year"></canvas>
                 </div>
                 <div class="fy-chart-foot" id="fy-chart-foot" hidden>
-                    Financial year runs October to September (FY27 = Oct 2026 to Sep 2027). Uses the Product, Market, Store, Rep owner and Label filters and any selected artists; the Period filter does not apply, so every financial year is shown.
+                    <div id="fy-chart-readout" style="font-weight:600;margin-bottom:0.35rem;"></div>
+                    <div id="fy-chart-partial-note" style="margin-bottom:0.35rem;"></div>
+                    Financial year runs October to September (FY27 = Oct 2026 to Sep 2027). Uses the Product, Market, Store and Label filters and any selected artists; the Period filter does not apply, so every financial year is shown.
                 </div>
             </div>
         </section>
@@ -1948,7 +2029,28 @@
             </button>
             <div class="artist-selector-actions">
                 <button type="button" class="atl-btn atl-btn-secondary artist-clear-btn" id="btn-clear-artist">Clear artists</button>
-                <button type="button" class="atl-btn atl-btn-secondary artist-refresh-btn" id="btn-refresh-sheet">Refresh</button>
+                <button type="button" class="atl-btn atl-btn-secondary artist-refresh-btn" id="btn-upload-sheet" title="Upload Monday Excel (.xlsx) and publish to Atlantic &amp; Warner indexes">Upload sheet</button>
+                <button type="button" class="atl-btn atl-btn-secondary artist-refresh-btn" id="btn-refresh-sheet" title="Pull the latest shared feed published from this index">Refresh</button>
+                <input type="file" id="sheet-upload-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+            </div>
+        </div>
+        <p class="atl-overview-note" style="margin:-0.65rem 0 1.15rem;padding:0 0.25rem;">Monday process: download the D2C workbook as <strong>Excel (.xlsx)</strong>, then <strong>Upload sheet</strong> here. That publish feeds Atlantic and Warner Records indexes. Use <strong>Refresh</strong> to pull the latest shared feed.</p>
+
+        <!-- Selected period mirrors snapshot filters (Period + Product + Market/Store/Rep/Label + artists). -->
+        <div class="period-stack" id="selected-period-stack">
+            <details class="period-card" id="card-selected" open>
+                <summary><span>Selected period net revenue</span><svg class="accordion-chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></summary>
+            </details>
+        </div>
+
+        <div class="tables-grid" id="selected-rank-tables" hidden>
+            <div class="rank-card">
+                <div class="rank-card-head" id="rank-selected-artists-head">Top Artists — Selected period</div>
+                <div class="rank-card-body" id="rank-selected-artists"></div>
+            </div>
+            <div class="rank-card">
+                <div class="rank-card-head" id="rank-selected-products-head">Top Products — Selected period</div>
+                <div class="rank-card-body" id="rank-selected-products"></div>
             </div>
         </div>
 
@@ -1964,36 +2066,12 @@
             </details>
         </div>
 
-        <div class="tables-grid" id="rank-tables" hidden>
-            <div class="rank-card">
-                <div class="rank-card-head" id="rank-latest-head">Top Artists — Current Month</div>
-                <div class="rank-card-body" id="rank-latest"></div>
-            </div>
-            <div class="rank-card">
-                <div class="rank-card-head" id="rank-fytd-head">Top Artists — Financial YTD</div>
-                <div class="rank-card-body" id="rank-fytd"></div>
-            </div>
-        </div>
-
-        <div class="tables-grid" id="label-rank-tables" hidden>
-            <div class="rank-card">
-                <div class="rank-card-head" id="label-rank-latest-head">Top Labels — Current Month</div>
-                <div class="rank-card-body" id="label-rank-latest"></div>
-            </div>
-            <div class="rank-card">
-                <div class="rank-card-head" id="label-rank-fytd-head">Top Labels — Financial YTD</div>
-                <div class="rank-card-body" id="label-rank-fytd"></div>
-            </div>
-        </div>
-
-        <div class="tables-grid" id="product-rank-tables" hidden>
-            <div class="rank-card">
-                <div class="rank-card-head">Top Products — Current Month</div>
-                <div class="rank-card-body" id="product-rank-latest"></div>
-            </div>
-            <div class="rank-card">
-                <div class="rank-card-head">Top Products — Financial YTD</div>
-                <div class="rank-card-body" id="product-rank-fytd"></div>
+        <div class="tables-grid" id="shipped-top-labels-section" hidden>
+            <div class="rank-card" style="grid-column:1/-1;">
+                <div class="rank-card-head" id="shipped-top-labels-head">Top 5 labels — Selected period</div>
+                <div class="rank-card-body" id="shipped-top-labels-body">
+                    <div class="atl-top-stores-empty">Waiting for shipped sales data…</div>
+                </div>
             </div>
         </div>
         </div>
@@ -2038,64 +2116,100 @@
     </script>
     <script>
     (function (global) {
+        // FX table is always GBP→X. Sales campaign data is GBP; D2C Monthly shipped sheet is EUR.
+        // Staging: independent viewer currencies per panel with separate localStorage keys.
         const BASE = 'GBP';
+        const SALES_BASE = 'GBP';
+        const SHIPPED_BASE = 'EUR';
         const CURRENCIES = [
             { code: 'GBP', label: 'GBP (£)' },
             { code: 'EUR', label: 'EUR (€)' },
             { code: 'USD', label: 'USD ($)' }
         ];
         const FALLBACK_RATES = { GBP: 1, USD: 1.27, EUR: 1.17 };
-        const STORAGE_KEY = 'rep-viewer-currency';
+        const SALES_STORAGE_KEY = 'wmx-sales-viewer-currency';
+        const SHIPPED_STORAGE_KEY = 'wmx-shipped-viewer-currency';
         const FX_CACHE_KEY = 'rep-fx-rates';
         const FX_CACHE_AT_KEY = 'rep-fx-rates-at';
-        let viewerCurrency = 'GBP';
+        let salesViewerCurrency = 'GBP';
+        let shippedViewerCurrency = 'EUR';
         let rates = { GBP: 1 };
         const listeners = new Set();
         let bound = false;
 
-        try {
-            const saved = localStorage.getItem(STORAGE_KEY);
-            if (saved && CURRENCIES.some(c => c.code === saved)) viewerCurrency = saved;
-        } catch (_e) { /* ignore */ }
+        function readSaved(key, fallback) {
+            try {
+                const saved = localStorage.getItem(key);
+                if (saved && CURRENCIES.some(c => c.code === saved)) return saved;
+            } catch (_e) { /* ignore */ }
+            return fallback;
+        }
+        salesViewerCurrency = readSaved(SALES_STORAGE_KEY, 'GBP');
+        shippedViewerCurrency = readSaved(SHIPPED_STORAGE_KEY, 'EUR');
 
-        function getRate() {
-            return rates[viewerCurrency] ?? FALLBACK_RATES[viewerCurrency] ?? 1;
+        function rateFromGbp(code) {
+            return rates[code] ?? FALLBACK_RATES[code] ?? 1;
+        }
+        function viewerForBase(fromCurrency) {
+            return fromCurrency === SHIPPED_BASE ? shippedViewerCurrency : salesViewerCurrency;
+        }
+        /** Convert an amount from its native currency into the relevant viewer currency. */
+        function convert(amount, fromCurrency) {
+            const from = fromCurrency || BASE;
+            const viewer = viewerForBase(from);
+            const n = Number(amount) || 0;
+            if (from === viewer) return n;
+            const inGbp = from === 'GBP' ? n : (n / rateFromGbp(from));
+            return inGbp * rateFromGbp(viewer);
         }
         function convertFromGbp(gbp) {
-            return Number(gbp || 0) * getRate();
+            return convert(gbp, 'GBP');
         }
-        function format(gbpAmount) {
-            const converted = convertFromGbp(gbpAmount);
+        function format(amount, fromCurrency, options) {
+            const from = fromCurrency || BASE;
+            const viewer = viewerForBase(from);
+            const digits = options && options.digits != null ? options.digits : 2;
+            const compact = !!(options && options.compact);
+            const converted = convert(amount, from);
             try {
                 return new Intl.NumberFormat(undefined, {
                     style: 'currency',
-                    currency: viewerCurrency,
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
+                    currency: viewer,
+                    notation: compact ? 'compact' : 'standard',
+                    minimumFractionDigits: compact ? 0 : digits,
+                    maximumFractionDigits: compact ? 1 : digits
                 }).format(converted);
             } catch (_e) {
-                return viewerCurrency + ' ' + converted.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
+                return viewer + ' ' + converted.toLocaleString(undefined, {
+                    minimumFractionDigits: compact ? 0 : digits,
+                    maximumFractionDigits: compact ? 1 : digits
                 });
             }
         }
-        function currencyCode() {
-            return viewerCurrency;
+        function currencyCode(fromCurrency) {
+            return viewerForBase(fromCurrency || BASE);
         }
-        function isConverted() {
-            return viewerCurrency !== BASE;
+        function isConverted(fromCurrency) {
+            const from = fromCurrency || BASE;
+            return viewerForBase(from) !== from;
         }
         function syncNotes() {
-            document.querySelectorAll('.atl-currency-note').forEach(note => {
-                if (isConverted()) note.removeAttribute('hidden');
-                else note.setAttribute('hidden', '');
-            });
+            const salesNote = document.getElementById('sales-currency-note');
+            const shippedNote = document.getElementById('shipped-currency-note');
+            if (salesNote) {
+                if (isConverted(SALES_BASE)) salesNote.removeAttribute('hidden');
+                else salesNote.setAttribute('hidden', '');
+            }
+            if (shippedNote) {
+                if (isConverted(SHIPPED_BASE)) shippedNote.removeAttribute('hidden');
+                else shippedNote.setAttribute('hidden', '');
+            }
         }
         function syncSelects() {
-            document.querySelectorAll('#sales-currency-select, #shipped-currency-select').forEach(sel => {
-                if (sel) sel.value = viewerCurrency;
-            });
+            const salesSel = document.getElementById('sales-currency-select');
+            const shippedSel = document.getElementById('shipped-currency-select');
+            if (salesSel) salesSel.value = salesViewerCurrency;
+            if (shippedSel) shippedSel.value = shippedViewerCurrency;
             syncNotes();
         }
         async function loadRates() {
@@ -2118,21 +2232,38 @@
                 rates = { ...FALLBACK_RATES };
             }
         }
-        function notify() {
+        function notify(panel) {
             listeners.forEach(fn => {
-                try { fn(viewerCurrency); } catch (_e) { /* ignore listener errors */ }
+                try { fn(panel === 'shipped' ? shippedViewerCurrency : salesViewerCurrency, panel); } catch (_e) { /* ignore */ }
             });
         }
         function onChange(fn) {
             if (typeof fn === 'function') listeners.add(fn);
             return () => listeners.delete(fn);
         }
-        function setCurrency(code) {
+        function setCurrency(code, panel) {
             if (!CURRENCIES.some(c => c.code === code)) return;
-            viewerCurrency = code;
-            try { localStorage.setItem(STORAGE_KEY, viewerCurrency); } catch (_e) { /* ignore */ }
+            if (panel === 'shipped') {
+                shippedViewerCurrency = code;
+                try { localStorage.setItem(SHIPPED_STORAGE_KEY, shippedViewerCurrency); } catch (_e) { /* ignore */ }
+            } else {
+                salesViewerCurrency = code;
+                try { localStorage.setItem(SALES_STORAGE_KEY, salesViewerCurrency); } catch (_e) { /* ignore */ }
+            }
             syncSelects();
-            notify();
+            notify(panel === 'shipped' ? 'shipped' : 'sales');
+        }
+        function fillSelect(sel, value, panel) {
+            if (!sel) return;
+            sel.innerHTML = '';
+            CURRENCIES.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.code;
+                opt.textContent = c.label;
+                sel.appendChild(opt);
+            });
+            sel.value = value;
+            sel.addEventListener('change', () => setCurrency(sel.value, panel));
         }
         function bind() {
             if (bound) {
@@ -2140,25 +2271,18 @@
                 return;
             }
             bound = true;
-            document.querySelectorAll('#sales-currency-select, #shipped-currency-select').forEach(sel => {
-                if (!sel) return;
-                sel.innerHTML = '';
-                CURRENCIES.forEach(c => {
-                    const opt = document.createElement('option');
-                    opt.value = c.code;
-                    opt.textContent = c.label;
-                    sel.appendChild(opt);
-                });
-                sel.value = viewerCurrency;
-                sel.addEventListener('change', () => setCurrency(sel.value));
-            });
+            fillSelect(document.getElementById('sales-currency-select'), salesViewerCurrency, 'sales');
+            fillSelect(document.getElementById('shipped-currency-select'), shippedViewerCurrency, 'shipped');
             syncNotes();
         }
 
         global.WmxCurrency = {
             BASE,
+            SALES_BASE,
+            SHIPPED_BASE,
             CURRENCIES,
             format,
+            convert,
             convertFromGbp,
             currencyCode,
             isConverted,
@@ -2245,8 +2369,12 @@
             if (label.includes('parlophone') || label.includes('plg')) return 'parlophone';
             if (label.includes('roadrunner') || label.includes('road runner')) return 'roadrunner';
             if (label.includes('rhino')) return 'rhino';
-            if (label.includes('third party') || label.includes('thirdparty') || label === 'third-party') return 'thirdparty';
-            return '';
+            if (
+                label.includes('third party') || label.includes('thirdparty') || label === 'third-party' ||
+                label.includes('3rd party') || label.includes('3rdparty') || label.includes('3rd-party')
+            ) return 'thirdparty';
+            // Unknown record labels roll into Third Party.
+            return 'thirdparty';
         }
 
         function isWmxReport(report) {
@@ -2379,7 +2507,7 @@
 
         function formatRevenue(value) {
             return window.WmxCurrency
-                ? window.WmxCurrency.format(value)
+                ? window.WmxCurrency.format(value, window.WmxCurrency.SALES_BASE || 'GBP')
                 : ('£' + Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
         }
 
@@ -2726,9 +2854,13 @@
                 ? `<div class="artist-kpis">
                     <div><span class="metric-label">Store orders</span><span class="metric-value">${formatOrders(parseGlobalOrders(rollup))}</span></div>
                     <div><span class="metric-label">Store revenue</span><span class="metric-value revenue">${escapeHtml(rollup.revenue || formatRevenue(parseGlobalRevenue(rollup)))}</span></div>
-                    ${rollup.chartUnits ? `<div><span class="metric-label">Music units</span><span class="metric-value">${formatOrders(parseChartUnits(rollup))}</span></div>` : ''}
+                    <div><span class="metric-label">Music units</span><span class="metric-value">${rollup.chartUnits ? formatOrders(parseChartUnits(rollup)) : '—'}</span></div>
                    </div>`
-                : '';
+                : `<div class="artist-kpis">
+                    <div><span class="metric-label">Store orders</span><span class="metric-value">—</span></div>
+                    <div><span class="metric-label">Store revenue</span><span class="metric-value">—</span></div>
+                    <div><span class="metric-label">Music units</span><span class="metric-value">—</span></div>
+                   </div>`;
             return `<details class="artist-accordion">
                 <summary>
                     <div class="artist-summary-main">
@@ -3607,15 +3739,23 @@
     <script>
 
 (function () {
-    const STORAGE_WEEKLY = 'atl-shipped-sales-weekly-v3';
-    const STORAGE_MONTHLY = 'atl-shipped-sales-monthly-v2';
-    const IDB_NAME = 'atl-shipped-sales';
+    // Separate from Atlantic/WP indexes — they share older atl-* keys and Atlantic
+    // refreshes only persist Atlantic rows, which made WMX "All labels" look Atlantic-only.
+    const STORAGE_WEEKLY = 'wmx-shipped-sales-weekly-v1';
+    const STORAGE_MONTHLY = 'wmx-shipped-sales-monthly-v1';
+    const IDB_NAME = 'wmx-shipped-sales';
     const IDB_STORE = 'feeds';
     const IDB_VERSION = 1;
+    // Shared Monday feed — same project as Sales reports (anon key already used on this page).
+    const SB_URL = 'https://obrjpgucgcrclukkvook.supabase.co';
+    const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9icmpwZ3VjZ2NyY2x1a2t2b29rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4MzM1OTksImV4cCI6MjA5NzQwOTU5OX0.tN2DmXRTjcvR1azRcvILTxNZEViXkIutVlqYBhbPOq8';
+    const SHARED_FEED_ID = 'latest';
+    const SHARED_FEED_CHUNK_SIZE = 4000;
     const GOOGLE_SHEET = {
         id: '1gN-eVa7eLzX7i75CSvK_ZoMb02voQ9tl6CVwAHylUiE',
         // One tab per financial year in the final workbook.
         tabs: [
+            { name: 'FY23 Data', gid: '1465513648', required: true },
             { name: 'FY24 Data', gid: '1487145915', required: true },
             { name: 'FY25 Data', gid: '211356012', required: true },
             { name: 'FY26 Data', gid: '208852108', required: true },
@@ -3657,9 +3797,10 @@
     let selectedArtists = new Set();
     let modalArtistQuery = '';
 
+    const FILTER_STORAGE_KEY = 'wmx-shipped-filters-v1';
     const filters = {
         product: 'all',
-        market: 'uk',
+        market: 'all',
         store: 'all',
         rep: 'all',
         label: 'all',
@@ -3667,11 +3808,59 @@
         customStart: '',
         customEnd: ''
     };
+    let lastUnmappedLabels = [];
+
+    function loadPersistedFilters() {
+        try {
+            const raw = localStorage.getItem(FILTER_STORAGE_KEY);
+            if (!raw) return;
+            const saved = JSON.parse(raw);
+            if (!saved || typeof saved !== 'object') return;
+            ['market', 'store', 'label', 'period', 'customStart', 'customEnd'].forEach(k => {
+                if (saved[k] != null && saved[k] !== '') filters[k] = saved[k];
+            });
+            // Always open on All product category (do not restore Music/Merch from last visit).
+            filters.product = 'all';
+            // Rep owner filter temporarily removed from UI — always All.
+            filters.rep = 'all';
+        } catch (_e) { /* ignore */ }
+    }
+    function persistFilters() {
+        try {
+            localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify({
+                product: filters.product,
+                market: filters.market,
+                store: filters.store,
+                label: filters.label,
+                period: filters.period,
+                customStart: filters.customStart,
+                customEnd: filters.customEnd
+            }));
+        } catch (_e) { /* ignore */ }
+    }
+    function applyFiltersToDom() {
+        const map = {
+            product: 'shipped-filter-product',
+            market: 'shipped-filter-market',
+            store: 'shipped-filter-store',
+            label: 'shipped-filter-label',
+            period: 'shipped-filter-period',
+            customStart: 'shipped-filter-custom-start',
+            customEnd: 'shipped-filter-custom-end'
+        };
+        Object.entries(map).forEach(([key, id]) => {
+            const el = document.getElementById(id);
+            if (!el || filters[key] == null) return;
+            el.value = filters[key];
+        });
+    }
+    loadPersistedFilters();
 
     function money(n) {
+        // D2C Monthly Sales sheet amounts are EUR — do not treat as GBP.
         return window.WmxCurrency
-            ? window.WmxCurrency.format(n)
-            : ('£' + (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+            ? window.WmxCurrency.format(n, window.WmxCurrency.SHIPPED_BASE || 'EUR')
+            : ('€' + (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     }
     function intFmt(n) {
         return Math.round(Number(n) || 0).toLocaleString();
@@ -3694,7 +3883,8 @@
         rhino: 'Rhino',
         thirdparty: 'Third Party'
     };
-    function getShippedLabelBucket(label) {
+    /** Explicit WMX bucket only — empty string means “route to Third Party”. */
+    function matchShippedLabelBucket(label) {
         const l = normalizeShippedLabel(label);
         if (!l) return '';
         if (l.includes('atlantic')) return 'atlantic';
@@ -3711,13 +3901,21 @@
         if (l.includes('rhino')) return 'rhino';
         if (
             l.includes('third party') || l.includes('thirdparty') || l.includes('third-party') ||
+            l.includes('3rd party') || l.includes('3rdparty') || l.includes('3rd-party') ||
+            l === '3rd party' || l === '3rdparty' ||
             l.includes('artist arena') || l.includes('ada distribution') || l === 'ada'
         ) return 'thirdparty';
         return '';
     }
+    function getShippedLabelBucket(label) {
+        const explicit = matchShippedLabelBucket(label);
+        if (explicit) return explicit;
+        // Anything else with a LABEL NAME rolls into Third Party (do not drop).
+        return normalizeShippedLabel(label) ? 'thirdparty' : '';
+    }
     function isWarnerParlophoneShippedLabel(label) {
-        // Shipped index: all WMX labels (+ related sheet aliases).
-        return Boolean(getShippedLabelBucket(label));
+        // Shipped index: all non-empty labels (unknown → Third Party).
+        return Boolean(normalizeShippedLabel(label));
     }
     /** HEADER_SITE → store channel. Artist-named sites = D2C; Music Store = Eurostore; Dig = Rhino Store. */
     function headerSiteToStore(headerSite) {
@@ -3944,8 +4142,12 @@
     }
     function updateCustomRangeVisibility() {
         const show = filters.period === 'custom';
-        document.getElementById('custom-start-wrap').hidden = !show;
-        document.getElementById('custom-end-wrap').hidden = !show;
+        const row = document.getElementById('custom-range-row');
+        if (row) row.hidden = !show;
+        const startWrap = document.getElementById('custom-start-wrap');
+        const endWrap = document.getElementById('custom-end-wrap');
+        if (startWrap) startWrap.hidden = !show;
+        if (endWrap) endWrap.hidden = !show;
         if (show) {
             const months = getAvailableMonths(rows);
             if (!filters.customStart && months.length) {
@@ -4104,12 +4306,12 @@
         if (missing.length) throw new Error('Missing columns: ' + missing.join(', '));
 
         const out = [];
+        const unmapped = new Map();
         for (let r = headerIdx + 1; r < matrix.length; r++) {
             const row = matrix[r] || [];
             const artist = toTitleCase(String(row[idx.artist] || '').trim());
             const label = String(row[idx.label] || '').trim();
             if (!artist || !label) continue;
-            if (!isWarnerParlophoneShippedLabel(label)) continue;
             let month = row[idx.month];
             if (month instanceof Date) {
                 month = month.getFullYear() + '-' + String(month.getMonth() + 1).padStart(2, '0');
@@ -4121,6 +4323,14 @@
             const sales = parseNumberCell(row[idx.sales]);
             const units = parseNumberCell(row[idx.units]);
             if (!sales && !units) continue;
+            if (!isWarnerParlophoneShippedLabel(label)) continue;
+            // Unknown LABEL NAME values are kept and counted under Third Party.
+            if (!matchShippedLabelBucket(label)) {
+                const prev = unmapped.get(label) || { label, rows: 0, sales: 0 };
+                prev.rows += 1;
+                prev.sales += sales;
+                unmapped.set(label, prev);
+            }
             const rawCategory = String(row[idx.category] || '').trim() || 'Unknown';
             const headerSite = idx.headerSite >= 0 ? String(row[idx.headerSite] || '').trim() : '';
             const productId = idx.productId >= 0 ? String(row[idx.productId] || '').trim() : '';
@@ -4147,7 +4357,29 @@
                 source: expectedSource === 'sheet' ? 'sheet' : kind
             });
         }
-        return { kind: expectedSource === 'sheet' ? 'sheet' : kind, rows: out };
+        return {
+            kind: expectedSource === 'sheet' ? 'sheet' : kind,
+            rows: out,
+            unmappedLabels: Array.from(unmapped.values()).sort((a, b) => b.sales - a.sales)
+        };
+    }
+
+    function mergeUnmappedLabels(lists) {
+        const map = new Map();
+        (lists || []).forEach(list => {
+            (list || []).forEach(item => {
+                const prev = map.get(item.label) || { label: item.label, rows: 0, sales: 0 };
+                prev.rows += item.rows || 0;
+                prev.sales += item.sales || 0;
+                map.set(item.label, prev);
+            });
+        });
+        return Array.from(map.values()).sort((a, b) => b.sales - a.sales);
+    }
+
+    function renderUnmappedLabelDiag(list) {
+        // Banner removed from UI; keep tracking for optional ?wmxDebug=1 logs.
+        lastUnmappedLabels = list || [];
     }
 
     function gvizPayloadToMatrix(payload) {
@@ -4248,80 +4480,295 @@
         return GOOGLE_SHEET.tabs.find(t => /FY\s*27/i.test(t.name || '')) || null;
     }
 
-    async function loadFromGoogleSheet(options = {}) {
-        const silent = !!options.silent;
-        const forceFull = !!options.full;
-        setStatus('Refreshing…');
-        const btn = document.getElementById('btn-refresh-sheet');
-        if (btn) btn.disabled = true;
-        try {
-            // After an initial full pull, Refresh only reloads FY27 and keeps prior FY tabs from cache.
-            const fy27Tab = findFy27Tab();
-            const incremental = !forceFull && weeklyRows.length > 0 && !!fy27Tab;
-            const tabsToLoad = incremental ? [fy27Tab] : GOOGLE_SHEET.tabs;
-            const allRows = [];
-            const loadedTabs = [];
-            const skippedTabs = [];
-            const seenSigs = new Set();
-            for (const tab of tabsToLoad) {
-                setStatus(incremental ? 'Refreshing FY27…' : 'Refreshing…');
-                try {
-                    const result = await fetchGoogleSheetTabJsonp(tab);
-                    const fingerprint = result.sig || ('rows:' + result.rawRowCount);
-                    if (fingerprint && seenSigs.has(fingerprint)) {
-                        // gviz returns the first sheet when a named tab is missing — skip the duplicate.
-                        skippedTabs.push((tab.name || tab.gid) + ' (not present yet)');
-                        continue;
-                    }
-                    if (fingerprint) seenSigs.add(fingerprint);
-                    const parsed = parseDataMatrix(result.matrix, 'sheet');
-                    if (!parsed.rows.length) {
-                        skippedTabs.push((tab.name || tab.gid) + ' (0 WMX label rows)');
-                        continue;
-                    }
-                    parsed.rows.forEach(r => allRows.push(r));
-                    loadedTabs.push(tab.name || String(tab.gid));
-                } catch (tabErr) {
-                    console.warn('Sheet tab load failed:', tab, tabErr);
-                    if (tab.required) throw tabErr;
-                    skippedTabs.push(tab.name || String(tab.gid));
+    function sbHeaders(prefer) {
+        const headers = {
+            apikey: SB_KEY,
+            Authorization: 'Bearer ' + SB_KEY,
+            'Content-Type': 'application/json'
+        };
+        if (prefer) headers.Prefer = prefer;
+        return headers;
+    }
+
+    function ensureXlsxLib() {
+        if (typeof XLSX !== 'undefined' && XLSX.utils) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[data-wmx-xlsx]');
+            if (existing) {
+                existing.addEventListener('load', () => resolve());
+                existing.addEventListener('error', () => reject(new Error('SheetJS failed to load')));
+                return;
+            }
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+            s.async = true;
+            s.dataset.wmxXlsx = '1';
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error('SheetJS failed to load from CDN'));
+            document.head.appendChild(s);
+        });
+    }
+
+    function findWorkbookSheetName(wb, tabName) {
+        const names = wb.SheetNames || [];
+        if (names.includes(tabName)) return tabName;
+        const want = String(tabName || '').toLowerCase().replace(/\s+/g, ' ').trim();
+        const exact = names.find(n => String(n).toLowerCase().replace(/\s+/g, ' ').trim() === want);
+        if (exact) return exact;
+        const fy = want.match(/fy\s*(\d{2})/i);
+        if (!fy) return null;
+        return names.find(n => new RegExp('fy\\s*' + fy[1], 'i').test(n)) || null;
+    }
+
+    function sheetToMatrix(sheet) {
+        return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
+    }
+
+    function readFileAsArrayBuffer(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error || new Error('Could not read file'));
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    async function publishShippedFeedToSupabase({ rows, sourceFilename }) {
+        const slim = slimRows(rows || []);
+        const chunkCount = Math.max(1, Math.ceil(slim.length / SHARED_FEED_CHUNK_SIZE) || 1);
+        const uploadedAt = new Date().toISOString();
+        const metaRes = await fetch(SB_URL + '/rest/v1/shipped_sales_feed', {
+            method: 'POST',
+            headers: sbHeaders('resolution=merge-duplicates,return=minimal'),
+            body: JSON.stringify({
+                id: SHARED_FEED_ID,
+                uploaded_at: uploadedAt,
+                source_filename: sourceFilename || null,
+                row_count: slim.length,
+                chunk_count: slim.length ? Math.ceil(slim.length / SHARED_FEED_CHUNK_SIZE) : 0,
+                note: 'Published from WMX D2C Index'
+            })
+        });
+        if (!metaRes.ok) {
+            const text = await metaRes.text().catch(() => '');
+            throw new Error('Could not publish feed meta (' + metaRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+        }
+        const delRes = await fetch(
+            SB_URL + '/rest/v1/shipped_sales_feed_chunks?feed_id=eq.' + encodeURIComponent(SHARED_FEED_ID),
+            { method: 'DELETE', headers: sbHeaders('return=minimal') }
+        );
+        if (!delRes.ok) {
+            const text = await delRes.text().catch(() => '');
+            throw new Error('Could not clear previous feed chunks (' + delRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+        }
+        for (let i = 0; i < slim.length; i += SHARED_FEED_CHUNK_SIZE) {
+            const chunkIndex = Math.floor(i / SHARED_FEED_CHUNK_SIZE);
+            const chunk = slim.slice(i, i + SHARED_FEED_CHUNK_SIZE);
+            setStatus('Publishing shared feed… chunk ' + (chunkIndex + 1) + '/' + chunkCount);
+            const chunkRes = await fetch(SB_URL + '/rest/v1/shipped_sales_feed_chunks', {
+                method: 'POST',
+                headers: sbHeaders('return=minimal'),
+                body: JSON.stringify({
+                    feed_id: SHARED_FEED_ID,
+                    chunk_index: chunkIndex,
+                    rows: chunk
+                })
+            });
+            if (!chunkRes.ok) {
+                const text = await chunkRes.text().catch(() => '');
+                throw new Error('Could not publish chunk ' + chunkIndex + ' (' + chunkRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+            }
+        }
+        return { uploadedAt, rowCount: slim.length, chunkCount: slim.length ? Math.ceil(slim.length / SHARED_FEED_CHUNK_SIZE) : 0 };
+    }
+
+    async function fetchShippedFeedFromSupabase() {
+        // ~260k rows / ~8MB — never pull all chunks in one query (statement timeout).
+        const FETCH_BATCH = 3;
+        const metaRes = await fetch(
+            SB_URL + '/rest/v1/shipped_sales_feed?id=eq.' + encodeURIComponent(SHARED_FEED_ID) +
+            '&select=id,uploaded_at,source_filename,row_count,chunk_count',
+            { headers: sbHeaders() }
+        );
+        if (!metaRes.ok) {
+            const text = await metaRes.text().catch(() => '');
+            throw new Error('Could not read shared feed (' + metaRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
+        }
+        const metaRows = await metaRes.json();
+        const meta = Array.isArray(metaRows) ? metaRows[0] : null;
+        if (!meta) throw new Error('No shared feed published yet — upload on the WMX index first');
+
+        let chunkCount = Number(meta.chunk_count) || 0;
+        if (!chunkCount) {
+            const idxRes = await fetch(
+                SB_URL + '/rest/v1/shipped_sales_feed_chunks?feed_id=eq.' + encodeURIComponent(SHARED_FEED_ID) +
+                '&select=chunk_index&order=chunk_index.desc&limit=1',
+                { headers: sbHeaders() }
+            );
+            if (idxRes.ok) {
+                const idxRows = await idxRes.json();
+                if (idxRows && idxRows[0] && idxRows[0].chunk_index != null) {
+                    chunkCount = Number(idxRows[0].chunk_index) + 1;
                 }
             }
-            if (!allRows.length) {
-                throw new Error(incremental
-                    ? 'No WMX label rows found in FY27 Data'
-                    : 'No WMX label rows found across FY tabs in the Google Sheet');
+        }
+        if (!chunkCount) throw new Error('Shared feed has no chunks yet');
+
+        const byIndex = new Map();
+        for (let start = 0; start < chunkCount; start += FETCH_BATCH) {
+            const end = Math.min(start + FETCH_BATCH - 1, chunkCount - 1);
+            setStatus('Pulling shared feed… ' + (start + 1) + '–' + (end + 1) + '/' + chunkCount);
+            const chunkRes = await fetch(
+                SB_URL + '/rest/v1/shipped_sales_feed_chunks?feed_id=eq.' + encodeURIComponent(SHARED_FEED_ID) +
+                '&chunk_index=gte.' + start + '&chunk_index=lte.' + end +
+                '&select=chunk_index,rows&order=chunk_index.asc',
+                { headers: sbHeaders() }
+            );
+            if (!chunkRes.ok) {
+                const text = await chunkRes.text().catch(() => '');
+                throw new Error('Could not read feed chunks (' + chunkRes.status + ')' + (text ? ': ' + text.slice(0, 180) : ''));
             }
-            if (incremental) {
-                const range = fyMonthRangeFromTabName(fy27Tab.name) || { start: '2026-10', end: '2027-09' };
-                const retained = weeklyRows.filter(r => {
-                    const month = String(r.month || '');
-                    return !month || month < range.start || month > range.end;
-                });
-                weeklyRows = retained.concat(allRows);
-            } else {
-                weeklyRows = allRows;
-            }
-            monthlyRows = [];
-            const savedAt = new Date().toISOString();
-            const saved = await persistFeed('weekly');
-            const merge = rebuildRows();
+            const batch = await chunkRes.json();
+            (batch || []).forEach(ch => {
+                if (ch && ch.chunk_index != null) byIndex.set(Number(ch.chunk_index), ch.rows || []);
+            });
+        }
+
+        const slim = [];
+        for (let i = 0; i < chunkCount; i++) {
+            const rows = byIndex.get(i);
+            if (!rows) throw new Error('Shared feed missing chunk ' + i);
+            if (Array.isArray(rows)) rows.forEach(r => slim.push(r));
+        }
+        return {
+            savedAt: meta.uploaded_at ? String(meta.uploaded_at) : '',
+            sourceFilename: meta.source_filename || '',
+            rowCount: Number(meta.row_count) || slim.length,
+            rows: slim
+        };
+    }
+
+    function applyWeeklyRowsFromFeed(hydrated, savedAt, statusPrefix) {
+        weeklyRows = hydrated;
+        monthlyRows = [];
+        return persistFeed('weekly').then(saved => {
+            rebuildRows();
             selectedArtists = new Set();
             populateFilterOptions();
             updateCustomRangeVisibility();
             renderAll();
-            if (saved) setLastRefreshedStatus(savedAt, 'ok');
-            else setStatus('Refreshed — could not save locally', 'err');
+            runWmxDebugSmokeCheck();
+            const when = formatSavedAt(savedAt);
+            setStatus(
+                (statusPrefix || 'Loaded') +
+                (when ? (' ' + when) : '') +
+                ' · ' + hydrated.length.toLocaleString() + ' rows' +
+                (saved ? '' : ' · could not save locally'),
+                saved ? 'ok' : 'err'
+            );
+            return saved;
+        });
+    }
+
+    /** Full replace from Monday Excel download; publishes shared feed for Atlantic / Warner. */
+    async function loadFromExcelUpload(file) {
+        if (!file) return false;
+        const btn = document.getElementById('btn-upload-sheet');
+        const btnRefresh = document.getElementById('btn-refresh-sheet');
+        if (btn) btn.disabled = true;
+        if (btnRefresh) btnRefresh.disabled = true;
+        setStatus('Reading Excel…');
+        try {
+            await ensureXlsxLib();
+            if (typeof XLSX === 'undefined') throw new Error('SheetJS is not available');
+            const buffer = await readFileAsArrayBuffer(file);
+            const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
+            const allRows = [];
+            const loadedTabs = [];
+            const skippedTabs = [];
+            const unmappedLists = [];
+
+            for (let i = 0; i < GOOGLE_SHEET.tabs.length; i++) {
+                const tab = GOOGLE_SHEET.tabs[i];
+                const sheetName = findWorkbookSheetName(wb, tab.name);
+                if (!sheetName) {
+                    skippedTabs.push(tab.name + (tab.required ? ' (missing)' : ' (not found)'));
+                    continue;
+                }
+                try {
+                    const matrix = sheetToMatrix(wb.Sheets[sheetName]);
+                    const parsed = parseDataMatrix(matrix, 'sheet');
+                    if (parsed.unmappedLabels?.length) unmappedLists.push(parsed.unmappedLabels);
+                    if (!parsed.rows.length) {
+                        skippedTabs.push(sheetName + ' (0 WMX label rows)');
+                        continue;
+                    }
+                    parsed.rows.forEach(r => allRows.push(r));
+                    loadedTabs.push(sheetName);
+                } catch (tabErr) {
+                    console.warn('Excel tab parse failed:', sheetName, tabErr);
+                    if (tab.required) throw tabErr;
+                    skippedTabs.push((sheetName || tab.name) + ' (parse error)');
+                }
+            }
+
+            if (!allRows.length) {
+                throw new Error(
+                    'No WMX label rows found in the Excel file. Expected tabs like FY23 Data–FY27 Data.' +
+                    (skippedTabs.length ? ' Skipped: ' + skippedTabs.join(', ') : '')
+                );
+            }
+
+            setStatus('Publishing shared feed…');
+            const published = await publishShippedFeedToSupabase({
+                rows: allRows,
+                sourceFilename: file.name || ''
+            });
+            renderUnmappedLabelDiag(mergeUnmappedLabels(unmappedLists));
+            await applyWeeklyRowsFromFeed(
+                allRows,
+                published.uploadedAt,
+                'Published' +
+                (loadedTabs.length ? ' · ' + loadedTabs.join(', ') : '') +
+                (skippedTabs.length ? ' · skipped ' + skippedTabs.length : '')
+            );
             return true;
         } catch (err) {
             console.error(err);
-            setStatus('Refresh failed', 'err');
-            if (!silent) {
-                /* status already shown */
-            }
+            setStatus('Upload failed: ' + (err && err.message ? err.message : 'unknown error'), 'err');
             return false;
         } finally {
             if (btn) btn.disabled = false;
+            if (btnRefresh) btnRefresh.disabled = false;
+        }
+    }
+
+    /** Pull the latest WMX-published shared feed into this browser. */
+    async function loadFromSharedFeed(options = {}) {
+        const silent = !!options.silent;
+        const btn = document.getElementById('btn-refresh-sheet');
+        const btnUpload = document.getElementById('btn-upload-sheet');
+        if (btn) btn.disabled = true;
+        if (btnUpload) btnUpload.disabled = true;
+        setStatus('Pulling shared feed…');
+        try {
+            const feed = await fetchShippedFeedFromSupabase();
+            const hydrated = hydrateRows(feed.rows || []);
+            if (!hydrated.length) throw new Error('Shared feed is empty');
+            await applyWeeklyRowsFromFeed(
+                hydrated,
+                feed.savedAt,
+                'Refreshed from shared feed' + (feed.sourceFilename ? ' · ' + feed.sourceFilename : '')
+            );
+            return true;
+        } catch (err) {
+            console.error(err);
+            setStatus('Refresh failed: ' + (err && err.message ? err.message : 'unknown error'), 'err');
+            if (!silent) { /* status already shown */ }
+            return false;
+        } finally {
+            if (btn) btn.disabled = false;
+            if (btnUpload) btnUpload.disabled = false;
         }
     }
 
@@ -4465,12 +4912,8 @@
 
     function readLegacyLocalFeed(source) {
         const key = source === 'weekly' ? STORAGE_WEEKLY : STORAGE_MONTHLY;
-        let raw = localStorage.getItem(key);
-        if (!raw && source === 'weekly') raw = localStorage.getItem('atl-shipped-sales-weekly-v1');
-        if (!raw && source === 'monthly') {
-            raw = localStorage.getItem('atl-shipped-sales-dev-v4') ||
-                localStorage.getItem('atl-shipped-sales-dev-v5');
-        }
+        const raw = localStorage.getItem(key);
+        // Do not fall back to atl-* keys — those are Atlantic-filtered and understate WMX totals.
         if (!raw) return null;
         try {
             return JSON.parse(raw);
@@ -4646,14 +5089,8 @@
     }
 
     function populateFilterOptions() {
-        const repSel = document.getElementById('shipped-filter-rep');
-        const reps = Array.from(new Set(rows.map(r => r.rep))).sort();
-        const keepRep = filters.rep;
-        repSel.innerHTML = '<option value="all">All</option>' + reps.map(r =>
-            '<option value="' + escapeHtml(r) + '">' + escapeHtml(r) + '</option>'
-        ).join('');
-        repSel.value = reps.includes(keepRep) ? keepRep : 'all';
-        filters.rep = repSel.value;
+        // Rep owner control removed for now; keep filter locked to All.
+        filters.rep = 'all';
     }
 
     function renderTopTable(artists, limit) {
@@ -4677,13 +5114,13 @@
     function renderCompactRank(artists, limit) {
         const top = artists.slice(0, limit);
         if (!top.length) return '<div class="atl-top-stores-empty">No data</div>';
+        // No store pills here — keeps row rhythm matched with Top Products beside it.
         return '<table><thead><tr><th>Artist</th><th class="num">Units</th><th class="num">Net revenue</th></tr></thead><tbody>' +
             top.map((a, i) => {
                 const label = (i + 1) + ') ' + a.artist;
                 return '<tr><td><div class="artist-cell"><span class="artist-name" title="' +
                     escapeHtml(a.artist) + '">' + escapeHtml(label) +
-                    '</span>' + storeTagHtml(a.stores) +
-                    '</div></td><td class="num">' + intFmt(a.units) +
+                    '</span></div></td><td class="num">' + intFmt(a.units) +
                     '</td><td class="num">' + money(a.sales) + '</td></tr>';
             }).join('') +
             '</tbody></table>';
@@ -4711,14 +5148,15 @@
     function renderLabelRank(labels, limit) {
         const top = labels.slice(0, limit);
         if (!top.length) return '<div class="atl-top-stores-empty">No data</div>';
-        return '<table><thead><tr><th>Label</th><th class="num">Units</th><th class="num">Net revenue</th></tr></thead><tbody>' +
-            top.map((a, i) => {
-                const label = (i + 1) + ') ' + a.label;
-                return '<tr><td><div class="artist-cell"><span class="artist-name" title="' +
-                    escapeHtml(a.label) + '">' + escapeHtml(label) +
-                    '</span></div></td><td class="num">' + intFmt(a.units) +
-                    '</td><td class="num">' + money(a.sales) + '</td></tr>';
-            }).join('') +
+        return '<table class="atl-top-stores-table"><thead><tr>' +
+            '<th>Label</th><th class="num">Units</th><th class="num">Total net revenue</th></tr></thead><tbody>' +
+            top.map((a, i) =>
+                '<tr><td><div class="artist-cell"><span class="rank">' + (i + 1) +
+                '</span><span class="artist-name" title="' + escapeHtml(a.label) + '">' +
+                escapeHtml(a.label) +
+                '</span></div></td><td class="num">' + intFmt(a.units) +
+                '</td><td class="num">' + money(a.sales) + '</td></tr>'
+            ).join('') +
             '</tbody></table>';
     }
 
@@ -4898,45 +5336,105 @@
         };
     }
 
+    function selectedPeriodTitle() {
+        const labels = {
+            lifetime: 'Lifetime',
+            financial_ytd: 'Financial YTD',
+            calendar_ytd: 'Calendar YTD',
+            previous_financial_year: 'Previous Financial Year',
+            previous_calendar_year: 'Previous Calendar Year',
+            prior_month: 'Last month',
+            latest_month: 'Current month',
+            custom: 'Custom period'
+        };
+        return labels[filters.period] || 'Selected period';
+    }
+
     function renderReportSections() {
         const months = getAvailableMonths(rows);
         const stack = document.getElementById('period-stack');
-        const ranks = document.getElementById('rank-tables');
-        const labelRanks = document.getElementById('label-rank-tables');
-        const productRanks = document.getElementById('product-rank-tables');
-        stack.hidden = false;
+        const selectedStack = document.getElementById('selected-period-stack');
+        const selectedRanks = document.getElementById('selected-rank-tables');
+        const topLabelsSection = document.getElementById('shipped-top-labels-section');
+        const topLabelsBody = document.getElementById('shipped-top-labels-body');
+        const topLabelsHead = document.getElementById('shipped-top-labels-head');
+        if (stack) stack.hidden = false;
+        if (selectedStack) selectedStack.hidden = false;
 
         if (!months.length) {
-            ranks.hidden = true;
-            if (labelRanks) labelRanks.hidden = true;
-            productRanks.hidden = true;
-            delete stack.dataset.hasData;
+            if (selectedRanks) selectedRanks.hidden = true;
+            if (topLabelsSection) topLabelsSection.hidden = true;
+            if (stack) delete stack.dataset.hasData;
             const empty = emptyPeriodAgg();
             const waiting = 'Waiting for shipped sales data…';
+            const cardSelected = document.getElementById('card-selected');
+            if (cardSelected) renderPeriodCard(cardSelected, 'Selected period net revenue', waiting, empty, true);
             renderPeriodCard(document.getElementById('card-latest'), 'Current month net revenue', waiting, empty, false);
             renderPeriodCard(document.getElementById('card-prior'), 'Last month net revenue', waiting, empty, false);
             renderPeriodCard(document.getElementById('card-fytd'), 'Financial YTD net revenue', waiting, empty, false);
             return;
         }
 
-        ranks.hidden = false;
-        if (labelRanks) labelRanks.hidden = false;
-        productRanks.hidden = false;
-        const firstData = stack.dataset.hasData !== '1';
-        stack.dataset.hasData = '1';
+        if (selectedRanks) selectedRanks.hidden = false;
+        if (topLabelsSection) topLabelsSection.hidden = false;
+        const firstData = stack && stack.dataset.hasData !== '1';
+        if (stack) stack.dataset.hasData = '1';
         const latest = referenceMonth(months);
         const prior = priorMonth(latest);
         const fyStart = financialYtdStartMonth(latest);
-        // Period cards ignore Product category; Top Artists / Top Products respect it.
+        const suffix = focusSuffix();
+        const periodName = selectedPeriodTitle();
+        const periodRange = periodNoteLabel(filters.period, months);
+
+        // Selected period: full snapshot filters (Product + Period + Market/Store/Rep/Label + artists).
+        const selectedList = snapshotRows().filter(r =>
+            !selectedArtists.size || selectedArtists.has(r.artist)
+        );
+        const selectedAgg = aggregate(selectedList);
+        // Top Labels: same filters except Label (so mix stays visible when Label = All or one label).
+        const selectedLabelList = rows.filter(r => {
+            if (filters.product !== 'all' && r.product !== filters.product) return false;
+            if (filters.market !== 'all' && r.market !== filters.market) return false;
+            if (filters.rep !== 'all' && r.rep !== filters.rep) return false;
+            if (filters.store !== 'all' && r.store !== filters.store) return false;
+            if (selectedArtists.size && !selectedArtists.has(r.artist)) return false;
+            const monthsAvail = months;
+            const inPeriod = periodPredicate(filters.period, monthsAvail);
+            return inPeriod(r.month);
+        });
+        const selectedLabelAgg = aggregateLabels(selectedLabelList);
+
+        const cardSelected = document.getElementById('card-selected');
+        if (cardSelected) {
+            renderPeriodCard(
+                cardSelected,
+                periodName + ' net revenue',
+                periodRange + suffix,
+                selectedAgg,
+                firstData ? true : null
+            );
+        }
+        const artistsHead = document.getElementById('rank-selected-artists-head');
+        const productsHead = document.getElementById('rank-selected-products-head');
+        if (artistsHead) artistsHead.textContent = 'Top Artists — ' + periodName;
+        if (productsHead) productsHead.textContent = 'Top Products — ' + periodName;
+        const artistsBody = document.getElementById('rank-selected-artists');
+        const productsBody = document.getElementById('rank-selected-products');
+        if (artistsBody) artistsBody.innerHTML = renderCompactRank(selectedAgg.artists, 10);
+        if (productsBody) productsBody.innerHTML = renderProductRank(selectedAgg.products, 10);
+        if (selectedRanks) bindFloatingTips(selectedRanks);
+
+        if (topLabelsHead) topLabelsHead.textContent = 'Top 5 labels — ' + periodName;
+        if (topLabelsBody) {
+            topLabelsBody.innerHTML = renderLabelRank(selectedLabelAgg, 5);
+            bindFloatingTips(topLabelsBody);
+        }
+
+        // Fixed benchmarks (ignore Product category, same as before).
         const latestAgg = aggregate(rowsInMonthRange(latest, latest, false));
         const priorAgg = aggregate(rowsInMonthRange(prior, prior, false));
         const fyAgg = aggregate(rowsInMonthRange(fyStart, latest, false));
-        const latestRankAgg = aggregate(rowsInMonthRange(latest, latest, true));
-        const fyRankAgg = aggregate(rowsInMonthRange(fyStart, latest, true));
-        const latestLabelAgg = aggregateLabels(rowsInMonthRange(latest, latest, true, true));
-        const fyLabelAgg = aggregateLabels(rowsInMonthRange(fyStart, latest, true, true));
-        const suffix = focusSuffix();
-        const openOpt = firstData ? true : null;
+        const openOpt = firstData ? false : null;
         renderPeriodCard(document.getElementById('card-latest'), 'Current month net revenue', monthLabel(latest) + suffix, latestAgg, openOpt);
         renderPeriodCard(document.getElementById('card-prior'), 'Last month net revenue', monthLabel(prior) + suffix, priorAgg, openOpt);
         renderPeriodCard(
@@ -4946,23 +5444,6 @@
             fyAgg,
             openOpt
         );
-        document.getElementById('rank-latest-head').textContent = 'Top Artists — Current Month';
-        document.getElementById('rank-fytd-head').textContent = 'Top Artists — Financial YTD';
-        document.getElementById('rank-latest').innerHTML = renderCompactRank(latestRankAgg.artists, 10);
-        document.getElementById('rank-fytd').innerHTML = renderCompactRank(fyRankAgg.artists, 10);
-        const labelLatestHead = document.getElementById('label-rank-latest-head');
-        const labelFytdHead = document.getElementById('label-rank-fytd-head');
-        if (labelLatestHead) labelLatestHead.textContent = 'Top Labels — Current Month';
-        if (labelFytdHead) labelFytdHead.textContent = 'Top Labels — Financial YTD';
-        const labelLatestBody = document.getElementById('label-rank-latest');
-        const labelFytdBody = document.getElementById('label-rank-fytd');
-        if (labelLatestBody) labelLatestBody.innerHTML = renderLabelRank(latestLabelAgg, 10);
-        if (labelFytdBody) labelFytdBody.innerHTML = renderLabelRank(fyLabelAgg, 10);
-        document.getElementById('product-rank-latest').innerHTML = renderProductRank(latestRankAgg.products, 10);
-        document.getElementById('product-rank-fytd').innerHTML = renderProductRank(fyRankAgg.products, 10);
-        bindFloatingTips(ranks);
-        if (labelRanks) bindFloatingTips(labelRanks);
-        bindFloatingTips(productRanks);
     }
 
     /* ---------- Shipped sales by financial year (one line per FY, Oct to Sep) ---------- */
@@ -5017,20 +5498,33 @@
         const series = years.map(y => {
             const raw = buckets.get(y)[fyView.metric];
             let running = 0;
+            let monthCount = 0;
+            let endValue = null;
             const data = raw.map((v, i) => {
                 const key = fyMonthKey(y, i);
                 if (key > latestData || key < firstData) return null;
+                monthCount += 1;
                 if (fyView.mode === 'cumulative') {
                     running += v;
+                    endValue = running;
                     return running;
                 }
+                endValue = v;
                 return v;
             });
-            return { fy: y, label: fyLabel(y), data };
+            return {
+                fy: y,
+                label: fyLabel(y),
+                data,
+                monthCount,
+                partial: monthCount > 0 && monthCount < 12,
+                endValue
+            };
         });
         return { series, latestData };
     }
 
+    /** Format a value already expressed in the viewer currency (chart series are converted first). */
     function fyFormatValue(v, compact) {
         if (v === null || v === undefined || Number.isNaN(v)) return '—';
         if (fyView.metric === 'units') {
@@ -5038,7 +5532,9 @@
                 ? new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(v)
                 : intFmt(v);
         }
-        const code = window.WmxCurrency ? window.WmxCurrency.currencyCode() : 'GBP';
+        const code = window.WmxCurrency
+            ? window.WmxCurrency.currencyCode(window.WmxCurrency.SHIPPED_BASE || 'EUR')
+            : 'EUR';
         try {
             return new Intl.NumberFormat(undefined, {
                 style: 'currency',
@@ -5048,8 +5544,15 @@
                 maximumFractionDigits: compact ? 1 : 0
             }).format(v);
         } catch (_e) {
-            return code + ' ' + Math.round(v).toLocaleString();
+            return code + ' ' + Math.round(Number(v) || 0).toLocaleString();
         }
+    }
+
+    /** Sheet EUR → viewer currency for plotted points. */
+    function fyToViewer(v) {
+        if (v === null || v === undefined) return null;
+        if (fyView.metric !== 'sales' || !window.WmxCurrency) return v;
+        return window.WmxCurrency.convert(v, window.WmxCurrency.SHIPPED_BASE || 'EUR');
     }
 
     function fyFilterSummary() {
@@ -5063,7 +5566,9 @@
         if (selectedArtists.size === 1) bits.push(Array.from(selectedArtists)[0]);
         else if (selectedArtists.size > 1) bits.push(selectedArtists.size + ' artists');
         if (fyView.metric === 'sales') {
-            bits.push(window.WmxCurrency ? window.WmxCurrency.currencyCode() : 'GBP');
+            bits.push(window.WmxCurrency
+                ? window.WmxCurrency.currencyCode(window.WmxCurrency.SHIPPED_BASE || 'EUR')
+                : 'EUR');
         }
         return bits.join(' · ');
     }
@@ -5096,8 +5601,6 @@
             return;
         }
 
-        const useCurrency = fyView.metric === 'sales' && window.WmxCurrency;
-        const convert = (v) => (v === null ? null : (useCurrency ? window.WmxCurrency.convertFromGbp(v) : v));
         const latestYear = built.series[built.series.length - 1].fy;
         const openMonthIsPartial = built.latestData === calendarCurrentMonth();
         const openIdx = fyIndexOf(built.latestData);
@@ -5125,19 +5628,25 @@
         const datasets = visibleSeries.map(s => {
             const isLatest = s.fy === latestYear;
             const color = colorFor(s.fy);
+            const partial = !!s.partial;
             return {
-                label: isLatest ? s.label + ' (YTD)' : s.label,
+                label: (isLatest ? s.label + ' (YTD)' : s.label) + (partial ? ' · partial' : ''),
                 fy: s.fy,
-                data: s.data.map(convert),
+                partial,
+                data: s.data.map(fyToViewer),
                 borderColor: color,
                 backgroundColor: color,
                 borderWidth: isLatest ? 3 : 2,
+                borderDash: partial && !isLatest ? [4, 4] : undefined,
                 pointRadius: isLatest ? 3 : 2,
                 pointHoverRadius: 5,
                 tension: 0.25,
                 spanGaps: false,
                 segment: {
-                    borderDash: (ctx) => (isLatest && openMonthIsPartial && ctx.p1DataIndex === openIdx) ? [6, 4] : undefined
+                    borderDash: (ctx) => {
+                        if (partial && !isLatest) return [4, 4];
+                        return (isLatest && openMonthIsPartial && ctx.p1DataIndex === openIdx) ? [6, 4] : undefined;
+                    }
                 }
             };
         });
@@ -5145,6 +5654,25 @@
         emptyEl.hidden = true;
         wrapEl.hidden = false;
         if (footEl) footEl.hidden = false;
+        const partialSeries = visibleSeries.filter(s => s.partial);
+        const partialEl = document.getElementById('fy-chart-partial-note');
+        if (partialEl) {
+            partialEl.textContent = partialSeries.length
+                ? ('Partial year: ' + partialSeries.map(s => s.label + ' (' + s.monthCount + ' mo)').join(', '))
+                : '';
+        }
+        const readoutEl = document.getElementById('fy-chart-readout');
+        if (readoutEl) {
+            const bits = visibleSeries
+                .filter(s => s.endValue != null)
+                .map(s => {
+                    const shown = fyView.metric === 'sales' ? money(s.endValue) : intFmt(s.endValue);
+                    return s.label + ': ' + shown + (s.partial ? ' (partial)' : '');
+                });
+            readoutEl.textContent = bits.length
+                ? ((fyView.mode === 'cumulative' ? 'Cumulative end · ' : 'Latest month · ') + bits.join(' · '))
+                : '';
+        }
         noteEl.textContent = fyFilterSummary() + ' · ' + (fyView.mode === 'cumulative' ? 'Cumulative' : 'Monthly') +
             ' · ' + (fyView.metric === 'units' ? 'Units' : 'Net revenue') +
             (compareYear !== null ? ' · ' + fyLabel(latestYear) + ' vs ' + fyLabel(compareYear) : '') +
@@ -5230,7 +5758,9 @@
         const snapAgg = aggregate(list);
         const starProduct = snapAgg.products[0];
 
-        const currencyLabel = window.WmxCurrency ? window.WmxCurrency.currencyCode() : 'GBP';
+        const currencyLabel = window.WmxCurrency
+            ? window.WmxCurrency.currencyCode(window.WmxCurrency.SHIPPED_BASE || 'EUR')
+            : 'EUR';
         document.getElementById('overview-note').textContent =
             (snapAgg.artistCount ? snapAgg.artistCount + ' artists' : '0 artists') +
             ' · WMX · All labels · ' + currencyLabel + ' · Google Sheet' +
@@ -5242,9 +5772,6 @@
         document.getElementById('kpi-star').textContent = starProduct
             ? (starProduct.title + ' (' + money(starProduct.sales) + ')')
             : '—';
-        const topBody = document.getElementById('top-artists-body');
-        topBody.innerHTML = renderTopTable(snapAgg.artists, 5);
-        bindFloatingTips(topBody);
 
         renderReportSections();
         renderFyChart();
@@ -5259,7 +5786,6 @@
             'shipped-filter-product': 'product',
             'shipped-filter-market': 'market',
             'shipped-filter-store': 'store',
-            'shipped-filter-rep': 'rep',
             'shipped-filter-label': 'label',
             'shipped-filter-period': 'period'
         };
@@ -5269,6 +5795,7 @@
             el.addEventListener('change', (e) => {
                 filters[key] = e.target.value;
                 if (key === 'period') updateCustomRangeVisibility();
+                persistFilters();
                 renderAll();
             });
         });
@@ -5277,19 +5804,63 @@
         if (customStart) {
             customStart.addEventListener('change', (e) => {
                 filters.customStart = normalizeMonthInput(e.target.value) || '';
+                persistFilters();
                 renderAll();
             });
         }
         if (customEnd) {
             customEnd.addEventListener('change', (e) => {
                 filters.customEnd = normalizeMonthInput(e.target.value) || '';
+                persistFilters();
                 renderAll();
             });
         }
     }
 
+    function runWmxDebugSmokeCheck() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            if (params.get('wmxDebug') !== '1') return;
+            const months = getAvailableMonths(rows);
+            if (!months.length) {
+                console.info('[wmxDebug] No shipped rows yet — Refresh all FY tabs first');
+                return;
+            }
+            const prev = previousFinancialYearRange(referenceMonth(months));
+            // Acceptance compare: Market All + Label All + Music+Merch for previous FY (sheet EUR).
+            const allMarketRows = rows.filter(r => r.month >= prev.start && r.month <= prev.end);
+            const snapTotal = allMarketRows.reduce((s, r) => s + (Number(r.sales) || 0), 0);
+            const built = buildFySeries();
+            const prevFyStart = Number(String(prev.start).slice(0, 4));
+            const chartSeries = built && built.series.find(s => s.fy === prevFyStart);
+            const chartEnd = chartSeries && chartSeries.endValue != null ? Number(chartSeries.endValue) : null;
+            const expectedEur = 9285517;
+            const snapMatch = Math.abs(snapTotal - expectedEur) <= 1;
+            const chartMatch = chartEnd != null && Math.abs(chartEnd - expectedEur) <= 1;
+            const snapChartMatch = chartEnd != null && Math.abs(snapTotal - chartEnd) <= 1;
+            console.info('[wmxDebug] Previous FY window', prev);
+            console.info('[wmxDebug] Prev-FY snapshot total (EUR sheet, all markets/labels)', snapTotal);
+            console.info('[wmxDebug] Chart cumulative end for', chartSeries && chartSeries.label, chartEnd,
+                '(chart uses current Market/Store/Label/Product filters)');
+            console.info('[wmxDebug] Sheet-expected ~9285517 EUR');
+            console.info('[wmxDebug] snapshot≈expected', snapMatch, '| chart≈expected', chartMatch, '| snapshot≈chart', snapChartMatch);
+            console.info('[wmxDebug] current UI filters', JSON.parse(JSON.stringify(filters)));
+        } catch (err) {
+            console.warn('[wmxDebug] smoke-check failed', err);
+        }
+    }
+
+    document.getElementById('btn-upload-sheet')?.addEventListener('click', () => {
+        document.getElementById('sheet-upload-input')?.click();
+    });
+    document.getElementById('sheet-upload-input')?.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        await loadFromExcelUpload(file);
+    });
     document.getElementById('btn-refresh-sheet')?.addEventListener('click', () => {
-        loadFromGoogleSheet({ silent: false });
+        loadFromSharedFeed({ silent: false });
     });
     document.getElementById('btn-artists-shipped').addEventListener('click', openArtistModal);
     document.getElementById('btn-close-artist-modal').addEventListener('click', closeArtistModal);
@@ -5317,7 +5888,9 @@
     bindFilters();
     if (window.WmxCurrency) {
         window.WmxCurrency.bind();
-        window.WmxCurrency.onChange(() => renderAll());
+        window.WmxCurrency.onChange((_code, panel) => {
+            if (!panel || panel === 'shipped') renderAll();
+        });
     }
 
     (async function boot() {
@@ -5327,13 +5900,16 @@
         const restored = await restoreFeed('weekly');
         rebuildRows();
         populateFilterOptions();
+        applyFiltersToDom();
         updateCustomRangeVisibility();
         renderAll();
         if (restored.ok) {
             setLastRefreshedStatus(restored.savedAt, 'ok');
         } else {
-            setStatus('Click Refresh to load data', 'err');
+            setStatus('Upload sheet (Monday) or Refresh to pull the shared feed', 'err');
+            await loadFromSharedFeed({ silent: true });
         }
+        runWmxDebugSmokeCheck();
     })();
 })();
     

@@ -1771,7 +1771,7 @@
                     <div class="atl-filter">
                         <label for="filter-product">Product category</label>
                         <select id="filter-product" aria-label="Filter by product category">
-                            <option value="all">All</option>
+                            <option value="all" selected>All</option>
                             <option value="music">Music</option>
                             <option value="merch">Merch</option>
                         </select>
@@ -1896,7 +1896,7 @@
                     <div class="atl-filter">
                         <label for="shipped-filter-product">Product category</label>
                         <select id="shipped-filter-product">
-                            <option value="all">All</option>
+                            <option value="all" selected>All</option>
                             <option value="music">Music</option>
                             <option value="merch">Merch</option>
                         </select>
@@ -3820,9 +3820,11 @@
             if (!raw) return;
             const saved = JSON.parse(raw);
             if (!saved || typeof saved !== 'object') return;
-            ['product', 'market', 'store', 'label', 'period', 'customStart', 'customEnd'].forEach(k => {
+            ['market', 'store', 'label', 'period', 'customStart', 'customEnd'].forEach(k => {
                 if (saved[k] != null && saved[k] !== '') filters[k] = saved[k];
             });
+            // Always open on All product category (do not restore Music/Merch from last visit).
+            filters.product = 'all';
             // Rep owner filter temporarily removed from UI — always All.
             filters.rep = 'all';
         } catch (_e) { /* ignore */ }
