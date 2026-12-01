@@ -3830,13 +3830,31 @@
         const base = raw.replace(MERCH_SIZE_RE, '').replace(/[\(\)\s\-–—]+$/g, '').trim();
         return base || raw || 'Untitled product';
     }
+    /**
+     * Barcodes at or above 1e11 were stored as Excel general format (5.02685E+12).
+     * That string is shared by thousands of different SKUs, so it cannot be a product key.
+     */
+    function productIdIsDistinct(id) {
+        const s = String(id || '').trim();
+        if (!s) return false;
+        if (/e[+-]\d+$/i.test(s)) return false;
+        return true;
+    }
     function productRollupKey(r) {
-        if (r.isArtCard) return 'artcard::' + (String(r.productId || r.title || '').trim() || 'unknown');
+        if (r.isArtCard) {
+            const id = productIdIsDistinct(r.productId)
+                ? String(r.productId).trim()
+                : (cleanProductTitle(r.title) || 'unknown');
+            return 'artcard::' + id;
+        }
         if (r.product === 'merch') {
             return 'merch::' + String(r.artist || '').trim().toLowerCase() + '::' +
                 merchBaseTitle(r.title).toLowerCase();
         }
-        return 'sku::' + (String(r.productId || r.title || '').trim() || 'unknown');
+        if (productIdIsDistinct(r.productId)) return 'sku::' + String(r.productId).trim();
+        const artist = String(r.artist || '').trim().toLowerCase();
+        const title = (cleanProductTitle(r.title) || 'untitled product').toLowerCase();
+        return 'title::' + artist + '::' + title;
     }
     function productDisplayTitle(r) {
         if (r.product === 'merch' && !r.isArtCard) return merchBaseTitle(r.title);

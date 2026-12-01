@@ -1,0 +1,2621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atlantic Records — Shipped Sales Tracker (Dev)</title>
+    <link rel="icon" href="assets/atlantic-favicon.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,500;0,600;0,700;0,800;1,500&family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --atl-white: #FFFFFF;
+            --atl-red: #E31C24;
+            --atl-black: #121212;
+            --atl-cream: #F4F0EA;
+            --atl-muted: #6B6560;
+            --atl-border: rgba(18, 18, 18, 0.12);
+            --atl-red-soft: rgba(227, 28, 36, 0.1);
+            --atl-font-display: 'Jost', 'Futura', 'Century Gothic', sans-serif;
+            --atl-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --atl-font-editorial: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--atl-white);
+            color: var(--atl-black);
+            font-family: var(--atl-font-body);
+            -webkit-font-smoothing: antialiased;
+        }
+        .atl-page { max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+        .atl-header {
+            display: flex;
+            align-items: center;
+            gap: clamp(1.5rem, 4vw, 2.75rem);
+            margin-bottom: 2.5rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--atl-border);
+        }
+        .atl-logo {
+            flex-shrink: 0;
+            width: clamp(4.5rem, 12vw, 6.5rem);
+            height: clamp(4.5rem, 12vw, 6.5rem);
+            display: block;
+            object-fit: contain;
+        }
+        .atl-header-copy { min-width: 0; }
+        .atl-header-copy h1 {
+            margin: 0;
+            font-family: var(--atl-font-display);
+            font-size: clamp(1.75rem, 4vw, 2.5rem);
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            line-height: 1;
+            text-transform: uppercase;
+            color: var(--atl-black);
+        }
+        .atl-header-copy p {
+            margin: 0.65rem 0 0;
+            font-family: var(--atl-font-editorial);
+            font-size: clamp(0.9375rem, 2vw, 1.0625rem);
+            font-style: italic;
+            font-weight: 400;
+            color: var(--atl-muted);
+            line-height: 1.45;
+            max-width: 36rem;
+        }
+        @media (max-width: 900px) {
+            .atl-header { flex-direction: column; align-items: flex-start; }
+        }
+        .atl-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.375rem;
+            font-family: inherit;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            padding: 0.625rem 1rem;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.15s, color 0.15s, transform 0.15s;
+            border: none;
+        }
+        .atl-btn:hover { transform: translateY(-1px); }
+        .atl-btn-primary { background: var(--atl-red); color: var(--atl-white); }
+        .atl-btn-primary:hover { background: #c91820; }
+        .atl-btn-secondary {
+            background: transparent;
+            color: var(--atl-black);
+            border: 1px solid var(--atl-border);
+        }
+        .atl-btn-secondary:hover { border-color: var(--atl-black); }
+        .sheet-status {
+            display: block;
+            margin: 0.15rem 0 0;
+            font-size: 0.6875rem;
+            color: var(--atl-muted);
+            font-weight: 600;
+            line-height: 1.35;
+            white-space: nowrap;
+        }
+        .sheet-status.ok { color: #047857; }
+        .sheet-status.err { color: var(--atl-red); }
+        .sheet-status:empty { display: none; }
+        .atl-overview {
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--atl-border);
+            border-radius: 0.5rem;
+            background: var(--atl-white);
+        }
+        .atl-overview-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 1rem 1.15rem;
+            background: var(--atl-cream);
+            border-bottom: 1px solid var(--atl-border);
+            border-radius: 0.5rem 0.5rem 0 0;
+        }
+        .atl-overview-head h2 {
+            margin: 0;
+            font-family: var(--atl-font-display);
+            font-size: 0.8125rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--atl-black);
+        }
+        .atl-overview-note {
+            font-size: 0.6875rem;
+            color: var(--atl-muted);
+            font-style: italic;
+        }
+        .atl-overview-filters {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 0.75rem 1rem;
+            padding: 0.85rem 1.15rem;
+            border-bottom: 1px solid var(--atl-border);
+            background: var(--atl-white);
+        }
+        .atl-filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: flex-end;
+        }
+        .atl-filter-group.global {
+            margin-left: auto;
+        }
+        .atl-filter {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+            min-width: 7.5rem;
+        }
+        .atl-filter label {
+            font-size: 0.625rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--atl-muted);
+        }
+        .atl-filter select,
+        .atl-filter input[type="month"] {
+            appearance: none;
+            background: var(--atl-cream);
+            border: 1px solid var(--atl-border);
+            border-radius: 0.3rem;
+            color: var(--atl-black);
+            font: inherit;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.45rem 1.75rem 0.45rem 0.55rem;
+            cursor: pointer;
+        }
+        .atl-filter select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%236B6560' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.45rem center;
+        }
+        .atl-filter input[type="month"] {
+            min-width: 9.5rem;
+            padding-right: 0.55rem;
+        }
+        .atl-filter-group .custom-range[hidden] {
+            display: none !important;
+        }
+        .atl-filter select:focus,
+        .atl-filter input[type="month"]:focus {
+            outline: none;
+            border-color: var(--atl-red);
+            box-shadow: 0 0 0 2px var(--atl-red-soft);
+        }
+        .atl-overview-kpis {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0;
+            border-bottom: 1px solid var(--atl-border);
+        }
+        @media (max-width: 768px) {
+            .atl-overview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        .atl-kpi {
+            padding: 1rem 1.15rem;
+            border-right: 1px solid var(--atl-border);
+        }
+        .atl-kpi:last-child { border-right: none; }
+        @media (max-width: 768px) {
+            .atl-kpi:nth-child(2n) { border-right: none; }
+            .atl-kpi:nth-child(-n+2) { border-bottom: 1px solid var(--atl-border); }
+        }
+        .atl-kpi-label {
+            display: block;
+            font-size: 0.625rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--atl-muted);
+            margin-bottom: 0.35rem;
+        }
+        .atl-kpi-value {
+            display: block;
+            font-family: var(--atl-font-display);
+            font-size: clamp(1.125rem, 2.5vw, 1.5rem);
+            font-weight: 700;
+            line-height: 1.1;
+            color: var(--atl-black);
+        }
+        .atl-kpi-value.revenue { color: var(--atl-red); }
+        .atl-kpi-value.product {
+            font-family: var(--atl-font-body);
+            font-size: clamp(0.8125rem, 2vw, 0.9375rem);
+            font-weight: 600;
+            line-height: 1.35;
+            word-break: break-word;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            max-width: 100%;
+        }
+        .atl-budget-tracker {
+            padding: 1rem 1.15rem 1.15rem;
+            border-bottom: 1px solid var(--atl-border);
+            background: var(--atl-white);
+        }
+        .atl-budget-tracker[hidden] { display: none !important; }
+        .atl-budget-tracker-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.5rem 1rem;
+            margin-bottom: 0.75rem;
+        }
+        .atl-budget-tracker-head h3 {
+            margin: 0;
+            font-family: var(--atl-font-display);
+            font-size: 0.6875rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--atl-black);
+        }
+        .atl-budget-tracker-total {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--atl-muted);
+        }
+        .atl-budget-tracker-total strong {
+            color: var(--atl-black);
+            font-variant-numeric: tabular-nums;
+        }
+        .atl-budget-bar {
+            display: flex;
+            width: 100%;
+            height: 1.15rem;
+            border-radius: 999px;
+            overflow: hidden;
+            background: rgba(18, 18, 18, 0.08);
+            border: 1px solid var(--atl-border);
+        }
+        .atl-budget-seg {
+            height: 100%;
+            min-width: 0;
+            transition: width 0.25s ease;
+        }
+        .atl-budget-seg.music { background: var(--atl-red); }
+        .atl-budget-seg.merch { background: #2563EB; }
+        .atl-budget-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.65rem 1.25rem;
+            margin-top: 0.7rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--atl-muted);
+        }
+        .atl-budget-legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .atl-budget-swatch {
+            width: 0.65rem;
+            height: 0.65rem;
+            border-radius: 0.15rem;
+            flex-shrink: 0;
+        }
+        .atl-budget-swatch.music { background: var(--atl-red); }
+        .atl-budget-swatch.merch { background: #2563EB; }
+        .atl-budget-legend-item strong {
+            color: var(--atl-black);
+            font-variant-numeric: tabular-nums;
+        }
+        .atl-top-stores { padding: 1rem 1.15rem 1.15rem; }
+        .atl-top-stores h3 {
+            margin: 0 0 0.75rem;
+            font-family: var(--atl-font-display);
+            font-size: 0.6875rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--atl-black);
+        }
+        .atl-top-stores-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8125rem;
+        }
+        .atl-top-stores-table th {
+            text-align: left;
+            font-size: 0.625rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--atl-muted);
+            padding: 0 0.5rem 0.5rem 0;
+            border-bottom: 1px solid var(--atl-border);
+        }
+        .atl-top-stores-table th:not(:first-child),
+        .atl-top-stores-table td:not(:first-child) { text-align: right; }
+        .atl-top-stores-table th.num,
+        .atl-top-stores-table td.num { text-align: right; }
+        .atl-top-stores-table td {
+            padding: 0.55rem 0.5rem 0.55rem 0;
+            border-bottom: 1px solid rgba(18, 18, 18, 0.06);
+            vertical-align: middle;
+        }
+        .atl-top-stores-table tr:last-child td { border-bottom: none; }
+        .atl-top-stores-table .rank {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.25rem;
+            height: 1.25rem;
+            border-radius: 9999px;
+            background: var(--atl-cream);
+            font-size: 0.625rem;
+            font-weight: 700;
+            margin-right: 0.45rem;
+            color: var(--atl-muted);
+            flex-shrink: 0;
+        }
+        .artist-cell {
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 0.4rem 0.55rem;
+            min-width: 0;
+            max-width: 100%;
+        }
+        .artist-name,
+        .product-name {
+            font-weight: 700;
+            flex: 1 1 0;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .atl-top-stores-empty {
+            font-size: 0.8125rem;
+            color: var(--atl-muted);
+            font-style: italic;
+        }
+        .rep-tag {
+            display: inline-block;
+            font-size: 0.6875rem;
+            font-weight: 600;
+            padding: 0.22rem 0.55rem;
+            border-radius: 9999px;
+            white-space: nowrap;
+            letter-spacing: 0.02em;
+            background: var(--atl-cream);
+            color: var(--atl-black);
+            border: 1px solid var(--atl-border);
+        }
+        .rep-tag.store {
+            text-transform: none;
+        }
+        .rep-tag.eurostore {
+            border-color: var(--atl-black);
+        }
+        .rep-tag.d2c {
+            border-color: var(--atl-red);
+            color: var(--atl-red);
+        }
+        .rep-tag.rhino {
+            border-color: #6b5b4b;
+            color: #6b5b4b;
+        }
+        .rep-tag.multi {
+            border-color: var(--atl-black);
+            cursor: help;
+        }
+        .rep-tag.unknown {
+            border-color: var(--atl-border);
+            color: var(--atl-muted);
+        }
+        .store-multi {
+            display: inline-flex;
+            flex-shrink: 0;
+        }
+        .artist-cell > .rep-tag {
+            flex-shrink: 0;
+        }
+        .store-multi-pop { display: none; }
+        .floating-tip {
+            position: fixed;
+            z-index: 9999;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            max-width: min(22rem, calc(100vw - 1rem));
+            padding: 0.55rem 0.65rem;
+            background: var(--atl-white);
+            border: 1px solid var(--atl-border);
+            border-radius: 0.4rem;
+            box-shadow: 0 10px 28px rgba(18, 18, 18, 0.16);
+            pointer-events: none;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--atl-black);
+            line-height: 1.35;
+            word-break: break-word;
+        }
+        .floating-tip[hidden] { display: none !important; }
+        .floating-tip.tip-text {
+            display: block;
+            white-space: normal;
+        }
+        .rank-card table,
+        .atl-top-stores-table {
+            table-layout: fixed;
+            width: 100%;
+        }
+        .rank-card th:nth-child(1),
+        .rank-card td:nth-child(1),
+        .atl-top-stores-table th:nth-child(1),
+        .atl-top-stores-table td:nth-child(1) {
+            width: auto;
+        }
+        .rank-card th.num,
+        .rank-card td.num {
+            width: 4.75rem;
+            white-space: nowrap;
+        }
+        .rank-card th.num:last-child,
+        .rank-card td.num:last-child {
+            width: 7rem;
+        }
+        /* Match Sales Top 5 column rhythm: Artist | metric | Units | Revenue */
+        .atl-top-stores-table th.num,
+        .atl-top-stores-table td.num {
+            white-space: nowrap;
+            padding-left: 1.75rem;
+            padding-right: 0.85rem;
+        }
+        .atl-top-stores-table th.num:nth-child(2),
+        .atl-top-stores-table td.num:nth-child(2) {
+            width: 9rem;
+        }
+        .atl-top-stores-table th.num:nth-child(3),
+        .atl-top-stores-table td.num:nth-child(3) {
+            width: 7rem;
+        }
+        .atl-top-stores-table th.num:last-child,
+        .atl-top-stores-table td.num:last-child {
+            width: 11rem;
+            padding-right: 0;
+        }
+        .rank-card table.product-rank-table th:nth-child(2),
+        .rank-card table.product-rank-table td:nth-child(2) {
+            width: 7.25rem;
+        }
+        .rank-card table.product-rank-table .product-artist {
+            display: block;
+            max-width: 100%;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: default;
+        }
+        .accordion-chevron {
+            width: 1rem;
+            height: 1rem;
+            flex-shrink: 0;
+            transition: transform 0.2s ease;
+        }
+        details[open] > summary .accordion-chevron { transform: rotate(180deg); }
+        .period-stack { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+        .period-card {
+            border: 1px solid var(--atl-border);
+            border-radius: 0.5rem;
+            overflow: hidden;
+            background: var(--atl-white);
+        }
+        .period-card > summary {
+            list-style: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.85rem 1.15rem;
+            background: var(--atl-cream);
+            border-bottom: 1px solid transparent;
+            font-family: var(--atl-font-display);
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--atl-black);
+            user-select: none;
+        }
+        .period-card > summary::-webkit-details-marker { display: none; }
+        .period-card[open] > summary { border-bottom-color: var(--atl-border); }
+        .period-card > summary .accordion-chevron { color: var(--atl-black); }
+        .period-card-sub {
+            padding: 0.45rem 1.15rem;
+            font-family: var(--atl-font-editorial);
+            font-size: 0.75rem;
+            font-style: italic;
+            color: var(--atl-muted);
+            border-bottom: 1px solid var(--atl-border);
+            background: var(--atl-white);
+        }
+        .period-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        @media (max-width: 640px) {
+            .period-grid { grid-template-columns: 1fr; }
+        }
+        .period-box {
+            padding: 1rem 1.15rem;
+            border-right: 1px solid var(--atl-border);
+        }
+        .period-box:last-child { border-right: none; }
+        @media (max-width: 640px) {
+            .period-box { border-right: none; border-bottom: 1px solid var(--atl-border); }
+            .period-box:last-child { border-bottom: none; }
+        }
+        .period-box h4 {
+            margin: 0 0 0.35rem;
+            font-size: 0.625rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--atl-muted);
+        }
+        .period-box .amt {
+            font-family: var(--atl-font-display);
+            font-size: clamp(1.125rem, 2.5vw, 1.375rem);
+            font-weight: 700;
+            color: var(--atl-red);
+        }
+        .period-box .amt .pct {
+            font-family: var(--atl-font-body);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--atl-muted);
+        }
+        .period-box .units {
+            margin-top: 0.2rem;
+            font-size: 0.75rem;
+            color: var(--atl-muted);
+            font-weight: 600;
+        }
+        .period-box .units.art-card-note {
+            margin-top: 0.15rem;
+            font-weight: 500;
+        }
+        .tables-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        @media (max-width: 900px) {
+            .tables-grid { grid-template-columns: 1fr; }
+        }
+        .rank-card {
+            border: 1px solid var(--atl-border);
+            border-radius: 0.5rem;
+            background: var(--atl-white);
+        }
+        .rank-card-head {
+            padding: 0.85rem 1.15rem;
+            background: var(--atl-cream);
+            border-bottom: 1px solid var(--atl-border);
+            border-radius: 0.5rem 0.5rem 0 0;
+            font-family: var(--atl-font-display);
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .rank-card-body { padding: 0.75rem 1.15rem 1rem; }
+        .rank-card table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+        .rank-card th {
+            text-align: left;
+            font-size: 0.625rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--atl-muted);
+            padding: 0 0.35rem 0.5rem 0;
+            border-bottom: 1px solid var(--atl-border);
+        }
+        .rank-card th.num,
+        .rank-card td.num { text-align: right; }
+        .rank-card td {
+            padding: 0.5rem 0.35rem 0.5rem 0;
+            border-bottom: 1px solid rgba(18, 18, 18, 0.06);
+            vertical-align: middle;
+        }
+        .rank-card tr:last-child td { border-bottom: none; }
+        .artist-selector-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.75rem;
+            margin: 0 0 1.5rem;
+            padding: 0.35rem 0.85rem 0.35rem 0;
+            border: 1px solid var(--atl-border);
+            border-radius: 0.5rem;
+            background: var(--atl-cream);
+            overflow: hidden;
+        }
+        .artist-selector-main {
+            display: flex;
+            flex: 1 1 auto;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.65rem 1rem;
+            min-width: 0;
+            margin: 0;
+            padding: 0.85rem 1.15rem;
+            border: none;
+            background: transparent;
+            color: var(--atl-black);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+        .artist-selector-main:hover,
+        .artist-selector-main:focus {
+            outline: none;
+            background: rgba(0, 0, 0, 0.03);
+        }
+        .artist-selector-main:hover h2,
+        .artist-selector-main:focus h2 {
+            color: var(--atl-red);
+        }
+        .artist-selector-main h2 {
+            margin: 0;
+            font-family: var(--atl-font-display);
+            font-size: 0.8125rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--atl-black);
+            transition: color 0.15s;
+        }
+        .artist-selector-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0;
+            min-width: 0;
+            margin-left: auto;
+            text-align: left;
+        }
+        .artist-selector-meta .atl-overview-note {
+            margin: 0;
+        }
+        .artist-selector-actions {
+            display: flex;
+            flex: 0 0 auto;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.5rem;
+            margin-left: 0;
+            padding: 0.35rem 0.15rem 0.35rem 0;
+        }
+        .artist-clear-btn {
+            display: none;
+            flex: 0 0 auto;
+            font-size: 0.75rem;
+            padding: 0.4rem 0.75rem;
+        }
+        .artist-clear-btn.visible { display: inline-flex; }
+        .artist-refresh-btn {
+            flex: 0 0 auto;
+        }
+        .artist-refresh-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .artist-row .check {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.1rem;
+            height: 1.1rem;
+            margin-right: 0.45rem;
+            border: 1px solid var(--atl-border);
+            border-radius: 0.25rem;
+            background: var(--atl-white);
+            color: transparent;
+            font-size: 0.75rem;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+        .artist-row.active .check {
+            border-color: var(--atl-red);
+            background: var(--atl-red);
+            color: var(--atl-white);
+        }
+        .modal-head-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(18, 18, 18, 0.45);
+            z-index: 40;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal-panel {
+            width: min(40rem, 100%);
+            max-height: min(80vh, 44rem);
+            display: flex;
+            flex-direction: column;
+            background: var(--atl-white);
+            border-radius: 0.5rem;
+            border: 1px solid var(--atl-border);
+            box-shadow: 0 16px 40px rgba(18, 18, 18, 0.18);
+            overflow: hidden;
+        }
+        .modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 1rem 1.15rem;
+            background: var(--atl-cream);
+            border-bottom: 1px solid var(--atl-border);
+        }
+        .modal-head h2 {
+            margin: 0;
+            font-family: var(--atl-font-display);
+            font-size: 0.8125rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+        .modal-close {
+            border: 1px solid var(--atl-border);
+            background: var(--atl-white);
+            border-radius: 0.3rem;
+            font: inherit;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.35rem 0.65rem;
+            cursor: pointer;
+        }
+        .modal-close:hover { border-color: var(--atl-red); color: var(--atl-red); }
+        .modal-search-wrap {
+            padding: 0.85rem 1.15rem;
+            border-bottom: 1px solid var(--atl-border);
+        }
+        .modal-search {
+            width: 100%;
+            background: var(--atl-cream);
+            border: 1px solid var(--atl-border);
+            border-radius: 0.375rem;
+            color: var(--atl-black);
+            padding: 0.65rem 0.85rem;
+            font: inherit;
+            font-size: 0.875rem;
+        }
+        .modal-search:focus {
+            outline: none;
+            border-color: var(--atl-red);
+            box-shadow: 0 0 0 2px var(--atl-red-soft);
+        }
+        .modal-body {
+            overflow: auto;
+            padding: 0.5rem;
+            flex: 1;
+            min-height: 0;
+        }
+        .artist-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .artist-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1.4fr) auto auto;
+            gap: 0.75rem;
+            align-items: center;
+            width: 100%;
+            padding: 0.85rem;
+            border: 1px solid transparent;
+            border-radius: 0.4rem;
+            font-size: 0.8125rem;
+            background: var(--atl-white);
+            text-align: left;
+            font: inherit;
+            color: inherit;
+            cursor: pointer;
+        }
+        .artist-row:hover,
+        .artist-row:focus {
+            background: var(--atl-cream);
+            border-color: var(--atl-border);
+            outline: none;
+        }
+        .artist-row.active {
+            border-color: var(--atl-red);
+            background: var(--atl-red-soft);
+        }
+        @media (max-width: 700px) {
+            .artist-row { grid-template-columns: 1fr; gap: 0.35rem; }
+        }
+        .artist-row-name {
+            display: flex;
+            align-items: center;
+            font-weight: 600;
+            color: var(--atl-black);
+            line-height: 1.2;
+        }
+        .metric-label {
+            display: block;
+            font-size: 0.625rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--atl-muted);
+            font-weight: 600;
+            margin-bottom: 0.1rem;
+        }
+        .metric-value {
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--atl-black);
+        }
+        .metric-value.revenue { color: var(--atl-red); }
+        .index-state {
+            padding: 2rem 1rem;
+            text-align: center;
+            color: var(--atl-muted);
+            font-family: var(--atl-font-editorial);
+            font-size: 0.9375rem;
+            font-style: italic;
+            border: 1px dashed var(--atl-border);
+            border-radius: 0.5rem;
+            background: var(--atl-cream);
+        }
+    </style>
+</head>
+<body>
+    <div class="atl-page">
+        <header class="atl-header">
+            <img class="atl-logo" src="assets/atlantic-logo-2025.png" alt="Atlantic Records" width="104" height="104" decoding="async">
+            <div class="atl-header-copy">
+                <h1>Shipped Sales Tracker</h1>
+                <p>UK / EU warehouse ship-outs for Atlantic artists — weekly Monday flash plus monthly close/correct, one running £ total.</p>
+            </div>
+        </header>
+
+        <section class="atl-overview" aria-label="Shipped sales snapshot">
+            <div class="atl-overview-head">
+                <h2>Overall Shipped Sales Snapshot</h2>
+                <span class="atl-overview-note" id="overview-note">Waiting for shipped sales data…</span>
+            </div>
+            <div class="atl-overview-filters">
+                <div class="atl-filter-group snapshot">
+                    <div class="atl-filter">
+                        <label for="filter-product">Product category</label>
+                        <select id="filter-product">
+                            <option value="all">All</option>
+                            <option value="music">Music</option>
+                            <option value="merch">Merch</option>
+                        </select>
+                    </div>
+                    <div class="atl-filter">
+                        <label for="filter-period">Period</label>
+                        <select id="filter-period">
+                            <option value="lifetime">Lifetime</option>
+                            <option value="financial_ytd" selected>Financial YTD</option>
+                            <option value="calendar_ytd">Calendar YTD</option>
+                            <option value="previous_financial_year">Previous Financial Year</option>
+                            <option value="previous_calendar_year">Previous Calendar Year</option>
+                            <option value="prior_month">Last month</option>
+                            <option value="latest_month">Current month</option>
+                            <option value="custom">Custom</option>
+                        </select>
+                    </div>
+                    <div class="atl-filter custom-range" id="custom-start-wrap" hidden>
+                        <label for="filter-custom-start">Start</label>
+                        <input type="month" id="filter-custom-start" aria-label="Custom period start">
+                    </div>
+                    <div class="atl-filter custom-range" id="custom-end-wrap" hidden>
+                        <label for="filter-custom-end">End</label>
+                        <input type="month" id="filter-custom-end" aria-label="Custom period end">
+                    </div>
+                </div>
+                <div class="atl-filter-group global">
+                    <div class="atl-filter">
+                        <label for="filter-market">Market</label>
+                        <select id="filter-market">
+                            <option value="all">All</option>
+                            <option value="uk" selected>UK</option>
+                            <option value="eu">EU</option>
+                            <option value="row">ROW</option>
+                        </select>
+                    </div>
+                    <div class="atl-filter">
+                        <label for="filter-store">Store</label>
+                        <select id="filter-store">
+                            <option value="all">All</option>
+                            <option value="d2c">D2C Store</option>
+                            <option value="eurostore">Eurostore</option>
+                            <option value="rhino">Rhino Store</option>
+                        </select>
+                    </div>
+                    <div class="atl-filter">
+                        <label for="filter-rep">Rep owner</label>
+                        <select id="filter-rep">
+                            <option value="all">All</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="atl-overview-kpis">
+                <div class="atl-kpi">
+                    <span class="atl-kpi-label">Artists</span>
+                    <span class="atl-kpi-value" id="kpi-artists">—</span>
+                </div>
+                <div class="atl-kpi">
+                    <span class="atl-kpi-label">Units</span>
+                    <span class="atl-kpi-value" id="kpi-units">—</span>
+                </div>
+                <div class="atl-kpi">
+                    <span class="atl-kpi-label">Net revenue</span>
+                    <span class="atl-kpi-value revenue" id="kpi-revenue">—</span>
+                </div>
+                <div class="atl-kpi">
+                    <span class="atl-kpi-label">Star product - revenue</span>
+                    <span class="atl-kpi-value product" id="kpi-star">—</span>
+                </div>
+            </div>
+            <div class="atl-budget-tracker" id="uk-fy27-budget-tracker" hidden>
+                <div class="atl-budget-tracker-head">
+                    <h3>UK FY27 Budget Tracker</h3>
+                    <span class="atl-budget-tracker-total" id="uk-fy27-budget-total"></span>
+                </div>
+                <div class="atl-budget-bar" id="uk-fy27-budget-bar" role="img" aria-label="FY27 budget completion"></div>
+                <div class="atl-budget-legend" id="uk-fy27-budget-legend"></div>
+            </div>
+            <div class="atl-top-stores">
+                <h3>Top 5 artists shipped</h3>
+                <div id="top-artists-body">
+                    <div class="atl-top-stores-empty">Waiting for shipped sales data…</div>
+                </div>
+            </div>
+        </section>
+
+        <div class="artist-selector-bar" id="artist-selector-bar">
+            <button type="button" class="artist-selector-main" id="btn-artists-shipped" aria-haspopup="dialog">
+                <h2>Artist Selector</h2>
+                <span class="artist-selector-meta">
+                    <span class="atl-overview-note" id="artist-dir-note">Open to choose artists</span>
+                    <span class="sheet-status" id="upload-status-sheet" aria-live="polite"></span>
+                </span>
+            </button>
+            <div class="artist-selector-actions">
+                <button type="button" class="atl-btn atl-btn-secondary artist-clear-btn" id="btn-clear-artist">Clear artists</button>
+                <button type="button" class="atl-btn atl-btn-secondary artist-refresh-btn" id="btn-refresh-sheet">Refresh</button>
+            </div>
+        </div>
+
+        <div class="period-stack" id="period-stack">
+            <details class="period-card" id="card-latest">
+                <summary><span>Current month net revenue</span><svg class="accordion-chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></summary>
+            </details>
+            <details class="period-card" id="card-prior">
+                <summary><span>Last month net revenue</span><svg class="accordion-chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></summary>
+            </details>
+            <details class="period-card" id="card-fytd">
+                <summary><span>Financial YTD net revenue</span><svg class="accordion-chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></summary>
+            </details>
+        </div>
+
+        <div class="tables-grid" id="rank-tables" hidden>
+            <div class="rank-card">
+                <div class="rank-card-head" id="rank-latest-head">Top Artists — Current Month</div>
+                <div class="rank-card-body" id="rank-latest"></div>
+            </div>
+            <div class="rank-card">
+                <div class="rank-card-head" id="rank-fytd-head">Top Artists — Financial YTD</div>
+                <div class="rank-card-body" id="rank-fytd"></div>
+            </div>
+        </div>
+
+        <div class="tables-grid" id="product-rank-tables" hidden>
+            <div class="rank-card">
+                <div class="rank-card-head">Top Products — Current Month</div>
+                <div class="rank-card-body" id="product-rank-latest"></div>
+            </div>
+            <div class="rank-card">
+                <div class="rank-card-head">Top Products — Financial YTD</div>
+                <div class="rank-card-body" id="product-rank-fytd"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="modal-backdrop" id="artist-modal" role="dialog" aria-modal="true" aria-labelledby="artist-modal-title" hidden>
+        <div class="modal-panel">
+            <div class="modal-head">
+                <h2 id="artist-modal-title">Artist Selector</h2>
+                <div class="modal-head-actions">
+                    <button type="button" class="modal-close" id="btn-close-artist-modal">Done</button>
+                </div>
+            </div>
+            <div class="modal-search-wrap">
+                <input type="search" class="modal-search" id="artist-modal-search" placeholder="Search artists…" autocomplete="off">
+            </div>
+            <div class="modal-body" id="artist-modal-body">
+                <div class="index-state">Upload data to list Atlantic artists with shipped sales.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+(function () {
+    const STORAGE_WEEKLY = 'atl-shipped-sales-weekly-v3';
+    const STORAGE_MONTHLY = 'atl-shipped-sales-monthly-v2';
+    const IDB_NAME = 'atl-shipped-sales';
+    const IDB_STORE = 'feeds';
+    const IDB_VERSION = 1;
+    const GOOGLE_SHEET = {
+        id: '1gN-eVa7eLzX7i75CSvK_ZoMb02voQ9tl6CVwAHylUiE',
+        // One tab per financial year in the final workbook.
+        tabs: [
+            { name: 'FY23 Data', gid: '1465513648', required: true },
+            { name: 'FY24 Data', gid: '1487145915', required: true },
+            { name: 'FY25 Data', gid: '211356012', required: true },
+            { name: 'FY26 Data', gid: '208852108', required: true },
+            { name: 'FY27 Data', gid: '1393685947', required: true }
+        ],
+        // JSONP via gviz — browser fetch() to Google Sheets is blocked by CORS ("Failed to fetch").
+        jsonpUrl: function (callbackName, tab) {
+            let url = 'https://docs.google.com/spreadsheets/d/' + this.id + '/gviz/tq?tqx=' +
+                encodeURIComponent('out:json;responseHandler:' + callbackName);
+            if (tab && tab.gid) url += '&gid=' + encodeURIComponent(tab.gid);
+            else if (tab && tab.name) url += '&sheet=' + encodeURIComponent(tab.name);
+            return url;
+        }
+    };
+    /** Atlantic FY27 UK targets. Merch TBD — update when finalised. */
+    const FY27_UK_BUDGET = {
+        music: 661201,
+        merch: 656096
+    };
+    const FY27_MONTH_START = '2026-10';
+    const FY27_MONTH_END = '2027-09';
+    const CHEVRON = '<svg class="accordion-chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>';
+
+    const EU_COUNTRIES = new Set([
+        'Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czech Republic', 'Czechia',
+        'Denmark', 'Estonia', 'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Ireland',
+        'Italy', 'Latvia', 'Lithuania', 'Luxembourg', 'Malta', 'Netherlands', 'Poland',
+        'Portugal', 'Romania', 'Slovakia', 'Slovenia', 'Spain', 'Sweden'
+    ]);
+    const UK_COUNTRIES = new Set([
+        'United Kingdom', 'England', 'Scotland', 'Wales', 'Northern Ireland',
+        'Guernsey', 'Jersey', 'Isle of Man'
+    ]);
+    const EU_ISO = new Set([
+        'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
+        'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'
+    ]);
+
+    /** Weekly Monday flash feed (open-month updates). */
+    let weeklyRows = [];
+    /** Monthly close / correct / validate feed. */
+    let monthlyRows = [];
+    /** Merged running figures shown in the dashboard. */
+    let rows = [];
+    /** @type {Set<string>} */
+    let selectedArtists = new Set();
+    let modalArtistQuery = '';
+
+    const filters = {
+        product: 'all',
+        market: 'uk',
+        store: 'all',
+        rep: 'all',
+        period: 'financial_ytd',
+        customStart: '',
+        customEnd: ''
+    };
+
+    function money(n) {
+        const v = Number(n) || 0;
+        return '£' + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function intFmt(n) {
+        return Math.round(Number(n) || 0).toLocaleString();
+    }
+    function escapeHtml(s) {
+        return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+    function isAtlanticLabel(label) {
+        return String(label || '').toLowerCase().includes('atlantic');
+    }
+    /** HEADER_SITE → store channel. Artist-named sites = D2C; Music Store = Eurostore; Dig = Rhino Store. */
+    function headerSiteToStore(headerSite) {
+        const key = String(headerSite || '').trim().toLowerCase();
+        if (key === 'music store' || key === 'uk music store') return 'eurostore';
+        if (key === 'dig' || key === 'rhino store' || key === 'rhino') return 'rhino';
+        return 'd2c';
+    }
+    function storeLabel(key) {
+        if (key === 'eurostore') return 'Eurostore';
+        if (key === 'rhino') return 'Rhino Store';
+        if (key === 'd2c') return 'D2C Store';
+        return 'Unknown';
+    }
+    function normalizeStoreKeys(storeKeys) {
+        const keys = Array.isArray(storeKeys) ? storeKeys : [storeKeys];
+        const order = { d2c: 0, eurostore: 1, rhino: 2, unknown: 3 };
+        return Array.from(new Set(keys.filter(Boolean)))
+            .sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
+    }
+    function storeTagsOnlyHtml(storeKeys) {
+        const unique = normalizeStoreKeys(storeKeys);
+        if (!unique.length) return '<span class="rep-tag store unknown">Unknown</span>';
+        return unique.map(k =>
+            '<span class="rep-tag store ' + k + '">' + escapeHtml(storeLabel(k)) + '</span>'
+        ).join('');
+    }
+    function storeTagHtml(storeKeys) {
+        const unique = normalizeStoreKeys(storeKeys);
+        if (!unique.length) return '<span class="rep-tag store unknown">Unknown</span>';
+        if (unique.length === 1) {
+            return '<span class="rep-tag store ' + unique[0] + '">' +
+                escapeHtml(storeLabel(unique[0])) + '</span>';
+        }
+        return '<span class="store-multi" tabindex="0" data-tip-html="1" aria-label="Multiple stores">' +
+            '<span class="rep-tag store multi">Multiple Stores</span>' +
+            '<span class="store-multi-pop">' + storeTagsOnlyHtml(unique) + '</span>' +
+            '</span>';
+    }
+
+    let floatingTipEl = null;
+    function ensureFloatingTip() {
+        if (!floatingTipEl) {
+            floatingTipEl = document.createElement('div');
+            floatingTipEl.id = 'floating-tip';
+            floatingTipEl.className = 'floating-tip';
+            floatingTipEl.hidden = true;
+            document.body.appendChild(floatingTipEl);
+        }
+        return floatingTipEl;
+    }
+    function hideFloatingTip() {
+        if (floatingTipEl) floatingTipEl.hidden = true;
+    }
+    function showFloatingTip(anchor, content, asHtml) {
+        const tip = ensureFloatingTip();
+        tip.classList.toggle('tip-text', !asHtml);
+        if (asHtml) tip.innerHTML = content;
+        else tip.textContent = content;
+        tip.hidden = false;
+        const rect = anchor.getBoundingClientRect();
+        const tipRect = tip.getBoundingClientRect();
+        let left = rect.left;
+        let top = rect.bottom + 8;
+        if (left + tipRect.width > window.innerWidth - 8) {
+            left = Math.max(8, window.innerWidth - tipRect.width - 8);
+        }
+        if (top + tipRect.height > window.innerHeight - 8) {
+            top = Math.max(8, rect.top - tipRect.height - 8);
+        }
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
+    }
+    function bindFloatingTips(root) {
+        const scope = root || document;
+        scope.querySelectorAll('[data-tip-html], [data-tip-text]').forEach(el => {
+            if (el.dataset.tipBound === '1') return;
+            el.dataset.tipBound = '1';
+            const show = () => {
+                if (el.hasAttribute('data-tip-html')) {
+                    const pop = el.querySelector('.store-multi-pop');
+                    if (pop) showFloatingTip(el, pop.innerHTML, true);
+                    return;
+                }
+                const text = el.getAttribute('data-tip-text') || '';
+                if (text) showFloatingTip(el, text, false);
+            };
+            el.addEventListener('mouseenter', show);
+            el.addEventListener('focus', show);
+            el.addEventListener('mouseleave', hideFloatingTip);
+            el.addEventListener('blur', hideFloatingTip);
+        });
+    }
+
+    const MERCH_SIZE_RE = /[\s\-\(]*(XXS|XS|S|M|L|XL|XXL|XXXL|2XL|3XL|4XL|ONE\s*SIZE|ONESIZE|OS)\s*\)?\s*$/i;
+    /** Signed art cards: music revenue, not music units, excluded from Top Products. */
+    function isSignedArtCard(title) {
+        return /signed\s*art[\s-]*cards?/i.test(String(title || ''));
+    }
+    /** First letter of each word capitalised; remaining letters lowercase. */
+    function toTitleCase(value) {
+        return String(value || '')
+            .toLowerCase()
+            .replace(/(^|[\s\-_/(&+,.[\]{}])([a-zà-öø-ÿ])/g, (_, sep, ch) => sep + ch.toUpperCase());
+    }
+    /** Strip mojibake / curly quote formatting that shows as â€œ etc. */
+    function cleanProductTitle(title) {
+        let s = String(title || '');
+        s = s
+            .replace(/(\d)\s*â€\u009d/g, '$1"')
+            .replace(/â€œ/g, '')
+            .replace(/â€\u009d/g, '')
+            .replace(/â€\u009c/g, '')
+            .replace(/â€/g, '')
+            .replace(/â€˜/g, '')
+            .replace(/â€™/g, "'")
+            .replace(/â€˜/g, "'")
+            .replace(/[“”„‟«»]/g, '')
+            .replace(/[‘’‚‛]/g, "'")
+            .replace(/[\u0080-\u009F]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        return toTitleCase(s);
+    }
+    function merchBaseTitle(title) {
+        const raw = cleanProductTitle(title);
+        const base = raw.replace(MERCH_SIZE_RE, '').replace(/[\(\)\s\-–—]+$/g, '').trim();
+        return base || raw || 'Untitled product';
+    }
+    function productRollupKey(r) {
+        if (r.isArtCard) return 'artcard::' + (String(r.productId || r.title || '').trim() || 'unknown');
+        if (r.product === 'merch') {
+            return 'merch::' + String(r.artist || '').trim().toLowerCase() + '::' +
+                merchBaseTitle(r.title).toLowerCase();
+        }
+        return 'sku::' + (String(r.productId || r.title || '').trim() || 'unknown');
+    }
+    function productDisplayTitle(r) {
+        if (r.product === 'merch' && !r.isArtCard) return merchBaseTitle(r.title);
+        return cleanProductTitle(r.title) || r.productId || 'Untitled product';
+    }
+    function marketFromCountry(country) {
+        const c = String(country || '').trim();
+        const iso = c.toUpperCase();
+        if (UK_COUNTRIES.has(c) || iso === 'GB' || iso === 'UK') return 'uk';
+        if (EU_COUNTRIES.has(c) || EU_ISO.has(iso)) return 'eu';
+        return 'row';
+    }
+    function categoryBucket(cat) {
+        const s = String(cat || '').trim().toLowerCase();
+        if (s === 'merch') return 'merch';
+        // Physical + Digital → Music (matches Atlantic index product filter)
+        if (s === 'physical' || s === 'digital' || s === 'music') return 'music';
+        return s || 'other';
+    }
+    function monthCompare(a, b) {
+        return String(a).localeCompare(String(b));
+    }
+    function getAvailableMonths(list) {
+        return Array.from(new Set(list.map(r => r.month).filter(Boolean))).sort(monthCompare);
+    }
+    /** Calendar YYYY-MM for "today" (local). */
+    function calendarCurrentMonth() {
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+    /**
+     * Month used for Current / Last / FYTD windows.
+     * Prefers calendar month when reporting has not caught up yet
+     * (e.g. data through Sep while today is Oct → Current = Oct).
+     */
+    function referenceMonth(months) {
+        const cal = calendarCurrentMonth();
+        if (!months.length) return cal;
+        const dataLatest = months[months.length - 1];
+        if (cal >= dataLatest) return cal;
+        return dataLatest;
+    }
+    function financialYtdStartMonth(refMonth) {
+        const [y, m] = String(refMonth).split('-').map(Number);
+        const fyStartYear = m >= 10 ? y : y - 1;
+        return fyStartYear + '-10';
+    }
+    function calendarYtdStartMonth(refMonth) {
+        return String(refMonth).slice(0, 4) + '-01';
+    }
+    /** Previous FY relative to ref month (Atlantic FY = Oct–Sep). */
+    function previousFinancialYearRange(refMonth) {
+        const fyStart = financialYtdStartMonth(refMonth);
+        const fyStartYear = Number(fyStart.slice(0, 4));
+        return {
+            start: (fyStartYear - 1) + '-10',
+            end: fyStartYear + '-09'
+        };
+    }
+    function previousCalendarYearRange(refMonth) {
+        const y = Number(String(refMonth).slice(0, 4)) - 1;
+        return { start: y + '-01', end: y + '-12' };
+    }
+    function priorMonth(month) {
+        const [y, m] = String(month).split('-').map(Number);
+        if (m === 1) return (y - 1) + '-12';
+        return y + '-' + String(m - 1).padStart(2, '0');
+    }
+    function monthLabel(month) {
+        if (!month) return '—';
+        const [y, m] = String(month).split('-');
+        const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return names[Number(m) - 1] + ' ' + y;
+    }
+    function normalizeMonthInput(value) {
+        const s = String(value || '').trim().slice(0, 7);
+        return /^\d{4}-\d{2}$/.test(s) ? s : '';
+    }
+    function customRange() {
+        let start = normalizeMonthInput(filters.customStart);
+        let end = normalizeMonthInput(filters.customEnd);
+        if (start && end && start > end) {
+            const tmp = start;
+            start = end;
+            end = tmp;
+        }
+        return { start, end };
+    }
+    function updateCustomRangeVisibility() {
+        const show = filters.period === 'custom';
+        document.getElementById('custom-start-wrap').hidden = !show;
+        document.getElementById('custom-end-wrap').hidden = !show;
+        if (show) {
+            const months = getAvailableMonths(rows);
+            if (!filters.customStart && months.length) {
+                filters.customStart = months[0];
+                document.getElementById('filter-custom-start').value = filters.customStart;
+            }
+            if (!filters.customEnd && months.length) {
+                filters.customEnd = months[months.length - 1];
+                document.getElementById('filter-custom-end').value = filters.customEnd;
+            }
+        }
+    }
+    function periodPredicate(period, months) {
+        if (!months.length) return () => true;
+        const latest = referenceMonth(months);
+        if (period === 'lifetime') return () => true;
+        if (period === 'latest_month') return (m) => m === latest;
+        if (period === 'prior_month') {
+            const p = priorMonth(latest);
+            return (m) => m === p;
+        }
+        if (period === 'financial_ytd') {
+            const start = financialYtdStartMonth(latest);
+            return (m) => m >= start && m <= latest;
+        }
+        if (period === 'calendar_ytd') {
+            const start = calendarYtdStartMonth(latest);
+            return (m) => m >= start && m <= latest;
+        }
+        if (period === 'previous_financial_year') {
+            const range = previousFinancialYearRange(latest);
+            return (m) => m >= range.start && m <= range.end;
+        }
+        if (period === 'previous_calendar_year') {
+            const range = previousCalendarYearRange(latest);
+            return (m) => m >= range.start && m <= range.end;
+        }
+        if (period === 'custom') {
+            const range = customRange();
+            if (!range.start && !range.end) return () => true;
+            return (m) => {
+                if (range.start && m < range.start) return false;
+                if (range.end && m > range.end) return false;
+                return true;
+            };
+        }
+        return () => true;
+    }
+    function periodNoteLabel(period, months) {
+        if (!months.length) return 'No data';
+        const latest = referenceMonth(months);
+        const dataLatest = months[months.length - 1];
+        switch (period) {
+            case 'latest_month': return monthLabel(latest);
+            case 'prior_month': return monthLabel(priorMonth(latest));
+            case 'financial_ytd': return 'FYTD from ' + monthLabel(financialYtdStartMonth(latest));
+            case 'calendar_ytd': return 'CYTD ' + latest.slice(0, 4);
+            case 'previous_financial_year': {
+                const range = previousFinancialYearRange(latest);
+                return monthLabel(range.start) + ' – ' + monthLabel(range.end);
+            }
+            case 'previous_calendar_year': {
+                const range = previousCalendarYearRange(latest);
+                return monthLabel(range.start) + ' – ' + monthLabel(range.end);
+            }
+            case 'custom': {
+                const range = customRange();
+                if (range.start && range.end) return monthLabel(range.start) + ' – ' + monthLabel(range.end);
+                if (range.start) return 'From ' + monthLabel(range.start);
+                if (range.end) return 'Through ' + monthLabel(range.end);
+                return 'Custom range';
+            }
+            default: return 'Lifetime · ' + monthLabel(months[0]) + ' → ' + monthLabel(dataLatest);
+        }
+    }
+
+    function setStatus(msg, kind) {
+        const el = document.getElementById('upload-status-sheet');
+        if (!el) return;
+        el.textContent = msg || '';
+        el.className = 'sheet-status' + (kind ? ' ' + kind : '');
+    }
+
+    function normalizeHeader(h) {
+        return String(h || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function findHeaderRow(matrix) {
+        for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+            const cells = (matrix[i] || []).map(normalizeHeader);
+            const hasMonth = cells.includes('month') || cells.includes('reported_month');
+            if (hasMonth && cells.includes('artist') && cells.some(c => c.includes('label'))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    function detectWorkbookKind(header) {
+        const joined = header.join(' | ');
+        if (joined.includes('reported_month') || joined.includes('product_net_eur') || joined.includes('product net eur') || joined.includes('label_report')) {
+            return 'weekly';
+        }
+        return 'monthly';
+    }
+
+    function parseNumberCell(v) {
+        if (v == null || v === '') return 0;
+        if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+        const s = String(v).replace(/[£$€,\s]/g, '').trim();
+        const n = Number(s);
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    function parseDataMatrix(matrix, expectedSource) {
+        const headerIdx = findHeaderRow(matrix);
+        if (headerIdx < 0) throw new Error('Could not find header row (MONTH / ARTIST / LABEL)');
+        const header = matrix[headerIdx].map(normalizeHeader);
+        const kind = detectWorkbookKind(header);
+        if (expectedSource && expectedSource !== 'sheet' && kind !== expectedSource) {
+            throw new Error(
+                expectedSource === 'weekly'
+                    ? 'This looks like a monthly workbook. Use the Monthly upload box.'
+                    : 'This looks like a weekly flash workbook. Use the Weekly upload box.'
+            );
+        }
+
+        const idx = {
+            month: header.findIndex(h => h === 'month' || h === 'reported_month'),
+            headerSite: header.findIndex(h => h.includes('header_site') || h === 'header site'),
+            artist: header.indexOf('artist'),
+            rep: header.findIndex(h => h.includes('rep owner') || h === 'rep'),
+            label: header.findIndex(h => h.includes('label')),
+            category: header.findIndex(h => h.includes('music-merch') || h === 'music merch' || h.includes('music/merch')),
+            productId: header.findIndex(h => h.includes('product_id') || h === 'product id'),
+            title: header.findIndex(h => h === 'title' || h.includes('product title') || h.includes('product_title')),
+            country: header.findIndex(h => h.includes('customer_country') || h.includes('country')),
+            sales: header.findIndex(h =>
+                h.includes('sales_product_reported') ||
+                h.includes('sales product reported') ||
+                h.includes('product_net_eur') ||
+                h.includes('product net eur') ||
+                h.includes('product_net_gbp') ||
+                h.includes('product net gbp') ||
+                h.includes('net revenue') ||
+                h.includes('net_sales') ||
+                (h.includes('sales') && !h.includes('country') && !h.includes('pandp') && !h.includes('p and p'))
+            ),
+            units: header.findIndex(h =>
+                h.includes('unit_count') || h.includes('unit count') || h === 'units' || h.includes('unit_count4')
+            )
+        };
+        const required = ['month', 'artist', 'label', 'category', 'country', 'sales', 'units'];
+        if (kind === 'monthly' && expectedSource === 'monthly') required.push('rep');
+        const missing = required.filter(k => idx[k] < 0);
+        if (missing.length) throw new Error('Missing columns: ' + missing.join(', '));
+
+        const out = [];
+        for (let r = headerIdx + 1; r < matrix.length; r++) {
+            const row = matrix[r] || [];
+            const artist = toTitleCase(String(row[idx.artist] || '').trim());
+            const label = String(row[idx.label] || '').trim();
+            if (!artist || !label) continue;
+            if (!isAtlanticLabel(label)) continue;
+            let month = row[idx.month];
+            if (month instanceof Date) {
+                month = month.getFullYear() + '-' + String(month.getMonth() + 1).padStart(2, '0');
+            } else {
+                month = String(month || '').trim().slice(0, 7);
+            }
+            if (!/^\d{4}-\d{2}$/.test(month)) continue;
+            const country = String(row[idx.country] || '').trim();
+            const sales = parseNumberCell(row[idx.sales]);
+            const units = parseNumberCell(row[idx.units]);
+            if (!sales && !units) continue;
+            const rawCategory = String(row[idx.category] || '').trim() || 'Unknown';
+            const headerSite = idx.headerSite >= 0 ? String(row[idx.headerSite] || '').trim() : '';
+            const productId = idx.productId >= 0 ? String(row[idx.productId] || '').trim() : '';
+            const titleRaw = idx.title >= 0 ? String(row[idx.title] || '').trim() : '';
+            const title = cleanProductTitle(titleRaw) || productId || 'Untitled product';
+            const artCard = isSignedArtCard(titleRaw) || isSignedArtCard(title);
+            out.push({
+                month,
+                artist,
+                rep: idx.rep >= 0 ? (String(row[idx.rep] || '').trim() || 'Unknown') : 'Unknown',
+                label,
+                category: rawCategory,
+                // Art cards are music (not merch) for category filtering / revenue rollup
+                product: artCard ? 'music' : categoryBucket(rawCategory),
+                isArtCard: artCard,
+                productId,
+                title,
+                headerSite,
+                store: headerSiteToStore(headerSite),
+                country,
+                market: marketFromCountry(country),
+                sales,
+                units,
+                source: expectedSource === 'sheet' ? 'sheet' : kind
+            });
+        }
+        return { kind: expectedSource === 'sheet' ? 'sheet' : kind, rows: out };
+    }
+
+    function gvizPayloadToMatrix(payload) {
+        if (!payload || payload.status === 'error') {
+            const errs = (payload && payload.errors) || [];
+            const detail = errs.map(e => e.message || e.detailed_message || '').filter(Boolean).join('; ');
+            throw new Error(detail || 'Google Sheet query failed. Check sharing is Anyone with the link → Viewer.');
+        }
+        const table = payload.table;
+        if (!table || !Array.isArray(table.cols)) {
+            throw new Error('Unexpected Google Sheet response');
+        }
+        const header = table.cols.map((col, i) => {
+            const label = String(col.label || '').trim();
+            if (label) return label;
+            // Fallback when Google leaves labels empty — use first data row later.
+            return String(col.id || String.fromCharCode(65 + i));
+        });
+        const matrix = [header];
+        (table.rows || []).forEach(row => {
+            const cells = row && row.c ? row.c : [];
+            matrix.push(header.map((_, i) => {
+                const cell = cells[i];
+                if (!cell) return null;
+                return cell.v != null ? cell.v : (cell.f != null ? cell.f : null);
+            }));
+        });
+        // If header labels were empty placeholders (A,B,C…) but row 0 looks like real headers, promote it.
+        const headerLooksWeak = header.every(h => /^[A-Z]{1,3}$/.test(String(h || '')));
+        if (headerLooksWeak && matrix.length > 1) {
+            const maybeHeader = matrix[1].map(v => String(v == null ? '' : v).trim());
+            if (maybeHeader.some(v => /reported_month|^month$|artist|label/i.test(v))) {
+                matrix[0] = maybeHeader;
+                matrix.splice(1, 1);
+            }
+        }
+        return matrix;
+    }
+
+    function fetchGoogleSheetTabJsonp(tab) {
+        return new Promise((resolve, reject) => {
+            const callbackName = '__atlShippedSheetCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+            const script = document.createElement('script');
+            let settled = false;
+            const timeoutId = setTimeout(() => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                reject(new Error('Timed out loading tab "' + (tab.name || tab.gid) + '"'));
+            }, 90000);
+            function cleanup() {
+                clearTimeout(timeoutId);
+                try { delete window[callbackName]; } catch (_e) { window[callbackName] = undefined; }
+                if (script.parentNode) script.parentNode.removeChild(script);
+            }
+            window[callbackName] = function (payload) {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                try {
+                    resolve({
+                        matrix: gvizPayloadToMatrix(payload),
+                        sig: payload && payload.sig != null ? String(payload.sig) : '',
+                        rawRowCount: payload && payload.table && Array.isArray(payload.table.rows)
+                            ? payload.table.rows.length
+                            : 0
+                    });
+                } catch (err) {
+                    reject(err);
+                }
+            };
+            script.onerror = function () {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                reject(new Error('Could not load tab "' + (tab.name || tab.gid) + '". Confirm Anyone with the link → Viewer.'));
+            };
+            script.src = GOOGLE_SHEET.jsonpUrl(callbackName, tab);
+            document.head.appendChild(script);
+        });
+    }
+
+    function setLastRefreshedStatus(iso, kind) {
+        const when = formatSavedAt(iso);
+        setStatus(when ? ('Last refreshed ' + when) : 'Last refreshed', kind || 'ok');
+    }
+
+    /** Warner FY tabs are Oct–Sep; FY27 = 2026-10 → 2027-09. */
+    function fyMonthRangeFromTabName(tabName) {
+        const m = String(tabName || '').match(/FY\s*(\d{2})/i);
+        if (!m) return null;
+        const fyEndYear = 2000 + Number(m[1]);
+        const fyStartYear = fyEndYear - 1;
+        return { start: fyStartYear + '-10', end: fyEndYear + '-09' };
+    }
+
+    function findFy27Tab() {
+        return GOOGLE_SHEET.tabs.find(t => /FY\s*27/i.test(t.name || '')) || null;
+    }
+
+    async function loadFromGoogleSheet(options = {}) {
+        const silent = !!options.silent;
+        const forceFull = !!options.full;
+        setStatus('Refreshing…');
+        const btn = document.getElementById('btn-refresh-sheet');
+        if (btn) btn.disabled = true;
+        try {
+            // After an initial full pull, Refresh only reloads FY27 and keeps prior FY tabs from cache.
+            const fy27Tab = findFy27Tab();
+            const incremental = !forceFull && weeklyRows.length > 0 && !!fy27Tab;
+            const tabsToLoad = incremental ? [fy27Tab] : GOOGLE_SHEET.tabs;
+            const allRows = [];
+            const loadedTabs = [];
+            const skippedTabs = [];
+            const seenSigs = new Set();
+            for (const tab of tabsToLoad) {
+                setStatus(incremental ? 'Refreshing FY27…' : 'Refreshing…');
+                try {
+                    const result = await fetchGoogleSheetTabJsonp(tab);
+                    const fingerprint = result.sig || ('rows:' + result.rawRowCount);
+                    if (fingerprint && seenSigs.has(fingerprint)) {
+                        // gviz returns the first sheet when a named tab is missing — skip the duplicate.
+                        skippedTabs.push((tab.name || tab.gid) + ' (not present yet)');
+                        continue;
+                    }
+                    if (fingerprint) seenSigs.add(fingerprint);
+                    const parsed = parseDataMatrix(result.matrix, 'sheet');
+                    if (!parsed.rows.length) {
+                        skippedTabs.push((tab.name || tab.gid) + ' (0 Atlantic rows)');
+                        continue;
+                    }
+                    parsed.rows.forEach(r => allRows.push(r));
+                    loadedTabs.push(tab.name || String(tab.gid));
+                } catch (tabErr) {
+                    console.warn('Sheet tab load failed:', tab, tabErr);
+                    if (tab.required) throw tabErr;
+                    skippedTabs.push(tab.name || String(tab.gid));
+                }
+            }
+            if (!allRows.length) {
+                throw new Error(incremental
+                    ? 'No Atlantic rows found in FY27 Data'
+                    : 'No Atlantic rows found across FY tabs in the Google Sheet');
+            }
+            if (incremental) {
+                const range = fyMonthRangeFromTabName(fy27Tab.name) || { start: '2026-10', end: '2027-09' };
+                const retained = weeklyRows.filter(r => {
+                    const month = String(r.month || '');
+                    return !month || month < range.start || month > range.end;
+                });
+                weeklyRows = retained.concat(allRows);
+            } else {
+                weeklyRows = allRows;
+            }
+            monthlyRows = [];
+            const savedAt = new Date().toISOString();
+            const saved = await persistFeed('weekly');
+            const merge = rebuildRows();
+            selectedArtists = new Set();
+            populateFilterOptions();
+            updateCustomRangeVisibility();
+            renderAll();
+            if (saved) setLastRefreshedStatus(savedAt, 'ok');
+            else setStatus('Refreshed — could not save locally', 'err');
+            return true;
+        } catch (err) {
+            console.error(err);
+            setStatus('Refresh failed', 'err');
+            if (!silent) {
+                /* status already shown */
+            }
+            return false;
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    function slimRows(list) {
+        return list.map(r => [
+            r.month, r.artist, r.rep, r.label, r.category, r.product,
+            r.country, r.market, r.sales, r.units,
+            r.productId, r.title, r.headerSite, r.store, r.isArtCard ? 1 : 0
+        ]);
+    }
+
+    function hydrateRows(list) {
+        return (list || []).map(a => {
+            const title = cleanProductTitle(a[11] || a[10] || '') || toTitleCase(a[10] || '') || 'Untitled Product';
+            const artCard = a[14] === true || a[14] === 1 || isSignedArtCard(a[11] || title);
+            return {
+                month: a[0],
+                artist: toTitleCase(a[1] || ''),
+                rep: a[2], label: a[3],
+                category: a[4],
+                product: artCard ? 'music' : a[5],
+                country: a[6], market: a[7],
+                sales: a[8], units: a[9],
+                productId: a[10] || '',
+                title,
+                headerSite: a[12] || '',
+                store: a[13] || headerSiteToStore(a[12] || ''),
+                isArtCard: artCard
+            };
+        });
+    }
+
+    /**
+     * Build one running figure set from weekly + monthly.
+     * - Closed months (before the latest month in the monthly file) → monthly (authenticated).
+     * - Open / frontier months → weekly when present (Monday flash keeps updating).
+     * - Whichever feed alone exists is used in full.
+     */
+    function rebuildRows() {
+        const monthlyMonths = getAvailableMonths(monthlyRows);
+        const weeklyMonths = getAvailableMonths(weeklyRows);
+        if (!monthlyRows.length && !weeklyRows.length) {
+            rows = [];
+            return { monthlyMonths: 0, weeklyMonths: 0, closedMonths: 0, openMonths: 0 };
+        }
+        if (!monthlyRows.length) {
+            rows = weeklyRows.slice();
+            return { monthlyMonths: 0, weeklyMonths: weeklyMonths.length, closedMonths: 0, openMonths: weeklyMonths.length };
+        }
+        if (!weeklyRows.length) {
+            rows = monthlyRows.slice();
+            return { monthlyMonths: monthlyMonths.length, weeklyMonths: 0, closedMonths: monthlyMonths.length, openMonths: 0 };
+        }
+
+        const monthlyLatest = monthlyMonths[monthlyMonths.length - 1];
+        const monthlyMonthSet = new Set(monthlyMonths);
+        const weeklyMonthSet = new Set(weeklyMonths);
+        const allMonths = Array.from(new Set(monthlyMonths.concat(weeklyMonths))).sort(monthCompare);
+        const prefer = new Map();
+        allMonths.forEach(month => {
+            const hasM = monthlyMonthSet.has(month);
+            const hasW = weeklyMonthSet.has(month);
+            if (hasM && hasW) {
+                // Months fully closed by month-end stay on monthly; frontier+ use weekly flash
+                prefer.set(month, month < monthlyLatest ? 'monthly' : 'weekly');
+            } else if (hasM) {
+                prefer.set(month, 'monthly');
+            } else {
+                prefer.set(month, 'weekly');
+            }
+        });
+
+        const out = [];
+        monthlyRows.forEach(r => {
+            if (prefer.get(r.month) === 'monthly') out.push(r);
+        });
+        weeklyRows.forEach(r => {
+            if (prefer.get(r.month) === 'weekly') out.push(r);
+        });
+        rows = out;
+
+        let closedMonths = 0;
+        let openMonths = 0;
+        prefer.forEach((src) => {
+            if (src === 'monthly') closedMonths += 1;
+            else openMonths += 1;
+        });
+        return {
+            monthlyMonths: monthlyMonths.length,
+            weeklyMonths: weeklyMonths.length,
+            closedMonths,
+            openMonths
+        };
+    }
+
+    function formatSavedAt(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleString(undefined, {
+            day: 'numeric', month: 'short', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+    }
+
+    function openFeedDb() {
+        return new Promise((resolve, reject) => {
+            if (!window.indexedDB) {
+                reject(new Error('IndexedDB unavailable'));
+                return;
+            }
+            const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+            req.onupgradeneeded = function () {
+                const db = req.result;
+                if (!db.objectStoreNames.contains(IDB_STORE)) {
+                    db.createObjectStore(IDB_STORE);
+                }
+            };
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () { reject(req.error || new Error('IndexedDB open failed')); };
+        });
+    }
+
+    function idbPutFeed(key, payload) {
+        return openFeedDb().then(db => new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.oncomplete = function () { db.close(); resolve(true); };
+            tx.onerror = function () { db.close(); reject(tx.error || new Error('IndexedDB write failed')); };
+            tx.objectStore(IDB_STORE).put(payload, key);
+        }));
+    }
+
+    function idbGetFeed(key) {
+        return openFeedDb().then(db => new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = function () { db.close(); resolve(req.result || null); };
+            req.onerror = function () { db.close(); reject(req.error || new Error('IndexedDB read failed')); };
+        }));
+    }
+
+    function readLegacyLocalFeed(source) {
+        const key = source === 'weekly' ? STORAGE_WEEKLY : STORAGE_MONTHLY;
+        let raw = localStorage.getItem(key);
+        if (!raw && source === 'weekly') raw = localStorage.getItem('atl-shipped-sales-weekly-v1');
+        if (!raw && source === 'monthly') {
+            raw = localStorage.getItem('atl-shipped-sales-dev-v4') ||
+                localStorage.getItem('atl-shipped-sales-dev-v5');
+        }
+        if (!raw) return null;
+        try {
+            return JSON.parse(raw);
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    async function persistFeed(source) {
+        const key = source === 'weekly' ? STORAGE_WEEKLY : STORAGE_MONTHLY;
+        const list = source === 'weekly' ? weeklyRows : monthlyRows;
+        const payload = {
+            savedAt: new Date().toISOString(),
+            source,
+            rows: slimRows(list)
+        };
+        try {
+            await idbPutFeed(key, payload);
+            try { localStorage.removeItem(key); } catch (_e) { /* ignore */ }
+            return true;
+        } catch (err) {
+            console.warn('Could not persist ' + source + ' rows', err);
+            return false;
+        }
+    }
+
+    /** @returns {Promise<{ok:boolean,savedAt:string}>} */
+    async function restoreFeed(source) {
+        const key = source === 'weekly' ? STORAGE_WEEKLY : STORAGE_MONTHLY;
+        try {
+            let parsed = null;
+            try {
+                parsed = await idbGetFeed(key);
+            } catch (idbErr) {
+                console.warn('IndexedDB restore failed', idbErr);
+            }
+            if (!parsed) {
+                parsed = readLegacyLocalFeed(source);
+                if (parsed) {
+                    try {
+                        await idbPutFeed(key, parsed);
+                        try { localStorage.removeItem(key); } catch (_e) { /* ignore */ }
+                    } catch (_migrateErr) { /* keep using in-memory restore */ }
+                }
+            }
+            if (!parsed) return { ok: false, savedAt: '' };
+            const hydrated = hydrateRows(parsed.rows || []);
+            if (source === 'weekly') weeklyRows = hydrated;
+            else monthlyRows = hydrated;
+            return {
+                ok: hydrated.length > 0,
+                savedAt: parsed.savedAt ? String(parsed.savedAt) : ''
+            };
+        } catch (_e) {
+            return { ok: false, savedAt: '' };
+        }
+    }
+
+    /** Shared across snapshot + period accordions: Market, Store, Rep Owner. */
+    function passesSharedFilters(r) {
+        if (filters.market !== 'all' && r.market !== filters.market) return false;
+        if (filters.rep !== 'all' && r.rep !== filters.rep) return false;
+        if (filters.store !== 'all' && r.store !== filters.store) return false;
+        return true;
+    }
+
+    /** Snapshot overview: Product category + Period (+ shared Market/Store/Rep). Period cards ignore Product category. */
+    function passesSnapshotFilters(r) {
+        if (filters.product !== 'all' && r.product !== filters.product) return false;
+        return passesSharedFilters(r);
+    }
+
+    function snapshotRows() {
+        const months = getAvailableMonths(rows);
+        const inPeriod = periodPredicate(filters.period, months);
+        return rows.filter(r => passesSnapshotFilters(r) && inPeriod(r.month));
+    }
+
+    function reportRows() {
+        return rows.filter(passesSharedFilters);
+    }
+
+    function pctShare(part, total) {
+        const p = Number(part) || 0;
+        const t = Number(total) || 0;
+        if (t <= 0) return '0%';
+        const n = (p / t) * 100;
+        const rounded = Math.round(n * 10) / 10;
+        return (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)) + '%';
+    }
+
+    function aggregate(list) {
+        let sales = 0, units = 0;
+        let musicSales = 0, musicUnits = 0, merchSales = 0, merchUnits = 0;
+        let artCardUnits = 0;
+        const byArtist = new Map();
+        const byProduct = new Map();
+        list.forEach(r => {
+            sales += r.sales;
+            units += r.units;
+            if (r.isArtCard || r.product === 'music') {
+                musicSales += r.sales;
+                // Signed art cards contribute music revenue only — not music units
+                if (r.isArtCard) artCardUnits += r.units;
+                else musicUnits += r.units;
+            } else if (r.product === 'merch') {
+                merchSales += r.sales;
+                merchUnits += r.units;
+            }
+            const prev = byArtist.get(r.artist) || {
+                artist: r.artist,
+                sales: 0,
+                units: 0,
+                stores: new Set()
+            };
+            prev.sales += r.sales;
+            prev.units += r.units;
+            if (r.store) prev.stores.add(r.store);
+            byArtist.set(r.artist, prev);
+
+            // Omit signed art cards from Top Products rankings
+            if (r.isArtCard) return;
+
+            const pKey = productRollupKey(r);
+            const displayTitle = productDisplayTitle(r);
+            const pPrev = byProduct.get(pKey) || {
+                productId: r.productId || pKey,
+                title: displayTitle,
+                sales: 0,
+                units: 0,
+                artistSales: new Map()
+            };
+            pPrev.sales += r.sales;
+            pPrev.units += r.units;
+            pPrev.title = displayTitle;
+            if (r.artist) {
+                pPrev.artistSales.set(r.artist, (pPrev.artistSales.get(r.artist) || 0) + r.sales);
+            }
+            byProduct.set(pKey, pPrev);
+        });
+        const artists = Array.from(byArtist.values())
+            .map(a => ({
+                artist: a.artist,
+                sales: a.sales,
+                units: a.units,
+                stores: Array.from(a.stores)
+            }))
+            .sort((a, b) => b.sales - a.sales);
+        const products = Array.from(byProduct.values())
+            .map(p => {
+                let artist = '';
+                let topArtistSales = -Infinity;
+                p.artistSales.forEach((amt, name) => {
+                    if (amt > topArtistSales) {
+                        topArtistSales = amt;
+                        artist = name;
+                    }
+                });
+                return {
+                    productId: p.productId,
+                    title: p.title,
+                    artist,
+                    sales: p.sales,
+                    units: p.units
+                };
+            })
+            .sort((a, b) => b.sales - a.sales);
+        return {
+            sales, units, musicSales, musicUnits, merchSales, merchUnits, artCardUnits,
+            artists, products, artistCount: artists.length
+        };
+    }
+
+    function populateFilterOptions() {
+        const repSel = document.getElementById('filter-rep');
+        const reps = Array.from(new Set(rows.map(r => r.rep))).sort();
+        const keepRep = filters.rep;
+        repSel.innerHTML = '<option value="all">All</option>' + reps.map(r =>
+            '<option value="' + escapeHtml(r) + '">' + escapeHtml(r) + '</option>'
+        ).join('');
+        repSel.value = reps.includes(keepRep) ? keepRep : 'all';
+        filters.rep = repSel.value;
+    }
+
+    function fy27BudgetTargetForProductFilter() {
+        const cat = filters.product;
+        if (cat === 'music') return FY27_UK_BUDGET.music;
+        if (cat === 'merch') return FY27_UK_BUDGET.merch;
+        return FY27_UK_BUDGET.music + FY27_UK_BUDGET.merch;
+    }
+
+    function budgetPctLabel(sales) {
+        const target = fy27BudgetTargetForProductFilter();
+        if (!(target > 0)) return '—';
+        const pct = ((Number(sales) || 0) / target) * 100;
+        const rounded = Math.round(pct * 10) / 10;
+        return (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)) + '%';
+    }
+
+    /** Bounds of the active period filter, or null when unbounded (e.g. Lifetime). */
+    function selectedPeriodBounds(months) {
+        if (!months.length) return null;
+        const latest = referenceMonth(months);
+        const period = filters.period;
+        if (period === 'lifetime') return null;
+        if (period === 'latest_month') return { start: latest, end: latest };
+        if (period === 'prior_month') {
+            const p = priorMonth(latest);
+            return { start: p, end: p };
+        }
+        if (period === 'financial_ytd') {
+            return { start: financialYtdStartMonth(latest), end: latest };
+        }
+        if (period === 'calendar_ytd') {
+            return { start: calendarYtdStartMonth(latest), end: latest };
+        }
+        if (period === 'previous_financial_year') {
+            return previousFinancialYearRange(latest);
+        }
+        if (period === 'previous_calendar_year') {
+            return previousCalendarYearRange(latest);
+        }
+        if (period === 'custom') {
+            const range = customRange();
+            if (!range.start && !range.end) return null;
+            return {
+                start: range.start || months[0],
+                end: range.end || months[months.length - 1]
+            };
+        }
+        return null;
+    }
+
+    /**
+     * % of budget is FY27-only and only meaningful for periods inside the current Financial YTD
+     * (FYTD itself, or any month / custom range fully within that YTD).
+     */
+    function showBudgetPctForCurrentPeriod() {
+        const months = getAvailableMonths(rows);
+        if (!months.length) return false;
+        const latest = referenceMonth(months);
+        const fyStart = financialYtdStartMonth(latest);
+        // Budget targets are for FY27 (Oct 2026 → Sep 2027) only.
+        if (fyStart !== '2026-10') return false;
+        const sel = selectedPeriodBounds(months);
+        if (!sel || !sel.start || !sel.end) return false;
+        return sel.start >= fyStart && sel.end <= latest;
+    }
+
+    function renderTopTable(artists, limit) {
+        const top = artists.slice(0, limit);
+        if (!top.length) return '<div class="atl-top-stores-empty">No shipped sales for the selected filters.</div>';
+        const showBudget = showBudgetPctForCurrentPeriod();
+        return '<table class="atl-top-stores-table"><thead><tr>' +
+            '<th>Artist</th>' +
+            (showBudget ? '<th class="num">% of budget</th>' : '') +
+            '<th class="num">Units</th>' +
+            '<th class="num">Total net revenue</th></tr></thead><tbody>' +
+            top.map((a, i) =>
+                '<tr><td><div class="artist-cell"><span class="rank">' + (i + 1) +
+                '</span><span class="artist-name" title="' + escapeHtml(a.artist) + '">' +
+                escapeHtml(a.artist) +
+                '</span>' + storeTagHtml(a.stores) +
+                '</div></td>' +
+                (showBudget ? '<td class="num">' + budgetPctLabel(a.sales) + '</td>' : '') +
+                '<td class="num">' + intFmt(a.units) +
+                '</td><td class="num">' + money(a.sales) + '</td></tr>'
+            ).join('') +
+            '</tbody></table>';
+    }
+
+    function renderCompactRank(artists, limit) {
+        const top = artists.slice(0, limit);
+        if (!top.length) return '<div class="atl-top-stores-empty">No data</div>';
+        return '<table><thead><tr><th>Artist</th><th class="num">Units</th><th class="num">Net revenue</th></tr></thead><tbody>' +
+            top.map((a, i) => {
+                const label = (i + 1) + ') ' + a.artist;
+                return '<tr><td><div class="artist-cell"><span class="artist-name" title="' +
+                    escapeHtml(a.artist) + '">' + escapeHtml(label) +
+                    '</span>' + storeTagHtml(a.stores) +
+                    '</div></td><td class="num">' + intFmt(a.units) +
+                    '</td><td class="num">' + money(a.sales) + '</td></tr>';
+            }).join('') +
+            '</tbody></table>';
+    }
+
+    function renderProductRank(products, limit) {
+        const top = products.slice(0, limit);
+        if (!top.length) return '<div class="atl-top-stores-empty">No data</div>';
+        return '<table class="product-rank-table"><thead><tr>' +
+            '<th>Product</th><th>Artist</th><th class="num">Units</th><th class="num">Net revenue</th>' +
+            '</tr></thead><tbody>' +
+            top.map((p, i) => {
+                const label = (i + 1) + ') ' + p.title;
+                return '<tr><td><div class="artist-cell"><span class="product-name" tabindex="0" data-tip-text="' +
+                    escapeHtml(p.title) + '">' + escapeHtml(label) +
+                    '</span></div></td><td><span class="product-artist" tabindex="0" data-tip-text="' +
+                    escapeHtml(p.artist || '') + '">' +
+                    escapeHtml(p.artist || '—') +
+                    '</span></td><td class="num">' + intFmt(p.units) +
+                    '</td><td class="num">' + money(p.sales) + '</td></tr>';
+            }).join('') +
+            '</tbody></table>';
+    }
+
+    function renderPeriodCard(el, title, rangeText, agg, openState) {
+        const wasOpen = openState != null ? !!openState : (el.open !== false);
+        const musicRevPct = pctShare(agg.musicSales, agg.sales);
+        const merchRevPct = pctShare(agg.merchSales, agg.sales);
+        const musicUnitsPct = pctShare(agg.musicUnits, agg.units);
+        const merchUnitsPct = pctShare(agg.merchUnits, agg.units);
+        const artCardUnitsPct = pctShare(agg.artCardUnits || 0, agg.units);
+        const artCardLine =
+            '<div class="units art-card-note">- Signed art cards: ' + intFmt(agg.artCardUnits || 0) +
+            ' units (' + artCardUnitsPct + ')</div>';
+        el.innerHTML =
+            '<summary><span>' + escapeHtml(title) + '</span>' + CHEVRON + '</summary>' +
+            '<div class="period-card-sub">' + escapeHtml(rangeText) + '</div>' +
+            '<div class="period-grid">' +
+            '<div class="period-box"><h4>Total net revenue</h4><div class="amt">' + money(agg.sales) +
+            '</div><div class="units">' + intFmt(agg.units) + ' units</div></div>' +
+            '<div class="period-box"><h4>Music net revenue</h4><div class="amt">' + money(agg.musicSales) +
+            ' <span class="pct">(' + musicRevPct + ')</span></div><div class="units">' +
+            intFmt(agg.musicUnits) + ' units (' + musicUnitsPct + ')</div>' + artCardLine + '</div>' +
+            '<div class="period-box"><h4>Merch net revenue</h4><div class="amt">' + money(agg.merchSales) +
+            ' <span class="pct">(' + merchRevPct + ')</span></div><div class="units">' +
+            intFmt(agg.merchUnits) + ' units (' + merchUnitsPct + ')</div></div>' +
+            '</div>';
+        el.open = wasOpen;
+    }
+
+    /**
+     * Period / rank rows: shared Market/Store/Rep + date window (+ optional artist).
+     * applyProduct: when true, also apply Product category (Top Artists / Top Products only).
+     */
+    function rowsInMonthRange(startMonth, endMonth, applyProduct) {
+        return rows.filter(r => {
+            if (!passesSharedFilters(r)) return false;
+            if (applyProduct && filters.product !== 'all' && r.product !== filters.product) return false;
+            if (r.month < startMonth || r.month > endMonth) return false;
+            if (selectedArtists.size && !selectedArtists.has(r.artist)) return false;
+            return true;
+        });
+    }
+
+    function selectedArtistList() {
+        return Array.from(selectedArtists);
+    }
+
+    function focusSuffix() {
+        const list = selectedArtistList();
+        if (!list.length) return '';
+        if (list.length === 1) return ' · ' + list[0];
+        return ' · ' + list.length + ' artists';
+    }
+
+    /** Artists + metrics under current Product / Market / Store / Rep / Period filters. */
+    function artistsMatchingFilters() {
+        return aggregate(snapshotRows()).artists;
+    }
+
+    function updateArtistButton(artists) {
+        const note = document.getElementById('artist-dir-note');
+        const clearBtn = document.getElementById('btn-clear-artist');
+        const selectedCount = selectedArtists.size;
+        clearBtn.classList.toggle('visible', selectedCount > 0);
+        if (!artists.length) {
+            note.textContent = 'No artists for current filters';
+            return;
+        }
+        const base = artists.length + ' artists';
+        note.textContent = selectedCount
+            ? selectedCount + ' selected · ' + base
+            : base;
+    }
+
+    function renderArtistModalList(artists) {
+        const el = document.getElementById('artist-modal-body');
+        const q = modalArtistQuery.trim().toLowerCase();
+        const filtered = !q ? artists : artists.filter(a => a.artist.toLowerCase().includes(q));
+        if (!artists.length) {
+            el.innerHTML = '<div class="index-state">No Atlantic shipped artists for the current filters.</div>';
+            return;
+        }
+        if (!filtered.length) {
+            el.innerHTML = '<div class="index-state">No artists match that search.</div>';
+            return;
+        }
+        el.innerHTML = '<ul class="artist-list">' + filtered.map(a => {
+            const active = selectedArtists.has(a.artist) ? ' active' : '';
+            return '<li><div class="artist-row' + active + '" data-artist="' +
+                encodeURIComponent(a.artist) + '" role="button" tabindex="0" aria-pressed="' +
+                (active ? 'true' : 'false') + '">' +
+                '<div class="artist-row-name"><span class="check" aria-hidden="true">✓</span>' +
+                escapeHtml(a.artist) + '</div>' +
+                '<div><span class="metric-label">Units</span><span class="metric-value">' + intFmt(a.units) + '</span></div>' +
+                '<div><span class="metric-label">Net revenue</span><span class="metric-value revenue">' + money(a.sales) + '</span></div>' +
+                '</div></li>';
+        }).join('') + '</ul>';
+        el.querySelectorAll('[data-artist]').forEach(row => {
+            const select = () => {
+                toggleArtist(decodeURIComponent(row.getAttribute('data-artist') || ''));
+            };
+            row.addEventListener('click', select);
+            row.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    select();
+                }
+            });
+        });
+    }
+
+    function openArtistModal() {
+        const modal = document.getElementById('artist-modal');
+        modal.hidden = false;
+        modal.classList.add('open');
+        document.getElementById('artist-modal-search').value = modalArtistQuery;
+        renderArtistModalList(artistsMatchingFilters());
+        setTimeout(() => document.getElementById('artist-modal-search').focus(), 0);
+    }
+
+    function closeArtistModal() {
+        const modal = document.getElementById('artist-modal');
+        modal.classList.remove('open');
+        modal.hidden = true;
+        renderAll();
+    }
+
+    function toggleArtist(name) {
+        if (!name) return;
+        if (selectedArtists.has(name)) selectedArtists.delete(name);
+        else selectedArtists.add(name);
+        const filteredArtists = artistsMatchingFilters();
+        renderArtistModalList(filteredArtists);
+        updateArtistButton(filteredArtists);
+        // Live-update report behind the modal (budget tracker ignores artist selection)
+        renderReportSections();
+    }
+
+    function clearSelectedArtists() {
+        selectedArtists = new Set();
+        renderAll();
+        if (document.getElementById('artist-modal').classList.contains('open')) {
+            renderArtistModalList(artistsMatchingFilters());
+        }
+    }
+
+    function emptyPeriodAgg() {
+        return {
+            sales: 0, units: 0,
+            musicSales: 0, musicUnits: 0,
+            merchSales: 0, merchUnits: 0,
+            artCardUnits: 0,
+            artists: [], products: [], artistCount: 0
+        };
+    }
+
+    function renderReportSections() {
+        const months = getAvailableMonths(rows);
+        const stack = document.getElementById('period-stack');
+        const ranks = document.getElementById('rank-tables');
+        const productRanks = document.getElementById('product-rank-tables');
+        stack.hidden = false;
+
+        if (!months.length) {
+            ranks.hidden = true;
+            productRanks.hidden = true;
+            delete stack.dataset.hasData;
+            const empty = emptyPeriodAgg();
+            const waiting = 'Waiting for shipped sales data…';
+            renderPeriodCard(document.getElementById('card-latest'), 'Current month net revenue', waiting, empty, false);
+            renderPeriodCard(document.getElementById('card-prior'), 'Last month net revenue', waiting, empty, false);
+            renderPeriodCard(document.getElementById('card-fytd'), 'Financial YTD net revenue', waiting, empty, false);
+            return;
+        }
+
+        ranks.hidden = false;
+        productRanks.hidden = false;
+        const firstData = stack.dataset.hasData !== '1';
+        stack.dataset.hasData = '1';
+        const latest = referenceMonth(months);
+        const prior = priorMonth(latest);
+        const fyStart = financialYtdStartMonth(latest);
+        // Period cards ignore Product category; Top Artists / Top Products respect it.
+        const latestAgg = aggregate(rowsInMonthRange(latest, latest, false));
+        const priorAgg = aggregate(rowsInMonthRange(prior, prior, false));
+        const fyAgg = aggregate(rowsInMonthRange(fyStart, latest, false));
+        const latestRankAgg = aggregate(rowsInMonthRange(latest, latest, true));
+        const fyRankAgg = aggregate(rowsInMonthRange(fyStart, latest, true));
+        const suffix = focusSuffix();
+        const openOpt = firstData ? true : null;
+        renderPeriodCard(document.getElementById('card-latest'), 'Current month net revenue', monthLabel(latest) + suffix, latestAgg, openOpt);
+        renderPeriodCard(document.getElementById('card-prior'), 'Last month net revenue', monthLabel(prior) + suffix, priorAgg, openOpt);
+        renderPeriodCard(
+            document.getElementById('card-fytd'),
+            'Financial YTD net revenue',
+            monthLabel(fyStart) + ' – ' + monthLabel(latest) + suffix,
+            fyAgg,
+            openOpt
+        );
+        document.getElementById('rank-latest-head').textContent = 'Top Artists — Current Month';
+        document.getElementById('rank-fytd-head').textContent = 'Top Artists — Financial YTD';
+        document.getElementById('rank-latest').innerHTML = renderCompactRank(latestRankAgg.artists, 10);
+        document.getElementById('rank-fytd').innerHTML = renderCompactRank(fyRankAgg.artists, 10);
+        document.getElementById('product-rank-latest').innerHTML = renderProductRank(latestRankAgg.products, 10);
+        document.getElementById('product-rank-fytd').innerHTML = renderProductRank(fyRankAgg.products, 10);
+        bindFloatingTips(ranks);
+        bindFloatingTips(productRanks);
+    }
+
+    function isFy27Month(month) {
+        const m = String(month || '');
+        return m >= FY27_MONTH_START && m <= FY27_MONTH_END;
+    }
+
+    function fy27UkBudgetRows() {
+        return rows.filter(r => {
+            if (r.market !== 'uk') return false;
+            if (!isFy27Month(r.month)) return false;
+            if (filters.store !== 'all' && r.store !== filters.store) return false;
+            if (filters.rep !== 'all' && r.rep !== filters.rep) return false;
+            // Artist selector does not affect the FY27 UK budget tracker.
+            return true;
+        });
+    }
+
+    function sumSalesByProduct(list, product) {
+        return list.reduce((sum, r) => {
+            if (product && r.product !== product) return sum;
+            return sum + (Number(r.sales) || 0);
+        }, 0);
+    }
+
+    function renderUkFy27BudgetTracker() {
+        const wrap = document.getElementById('uk-fy27-budget-tracker');
+        const totalEl = document.getElementById('uk-fy27-budget-total');
+        const barEl = document.getElementById('uk-fy27-budget-bar');
+        const legendEl = document.getElementById('uk-fy27-budget-legend');
+        if (!wrap || !totalEl || !barEl || !legendEl) return;
+
+        if (filters.market !== 'uk') {
+            wrap.hidden = true;
+            return;
+        }
+        wrap.hidden = false;
+
+        const list = fy27UkBudgetRows();
+        const musicSales = sumSalesByProduct(list, 'music');
+        const merchSales = sumSalesByProduct(list, 'merch');
+        const cat = filters.product;
+        const showMusic = cat === 'all' || cat === 'music';
+        const showMerch = cat === 'all' || cat === 'merch';
+        const targetMusic = showMusic ? FY27_UK_BUDGET.music : 0;
+        const targetMerch = showMerch ? FY27_UK_BUDGET.merch : 0;
+        const targetTotal = targetMusic + targetMerch || 1;
+        const shippedMusic = showMusic ? musicSales : 0;
+        const shippedMerch = showMerch ? merchSales : 0;
+        const shippedTotal = shippedMusic + shippedMerch;
+        const pct = Math.min(100, (shippedTotal / targetTotal) * 100);
+        const musicPctOfBar = Math.min(100, (shippedMusic / targetTotal) * 100);
+        const merchPctOfBar = Math.min(100 - musicPctOfBar, (shippedMerch / targetTotal) * 100);
+
+        totalEl.innerHTML =
+            '<strong>' + money(shippedTotal) + '</strong> of ' + money(targetTotal) +
+            ' · ' + (Math.round(pct * 10) / 10) + '%';
+
+        let barHtml = '';
+        if (showMusic && musicPctOfBar > 0) {
+            barHtml += '<span class="atl-budget-seg music" style="width:' + musicPctOfBar + '%" title="Music shipped"></span>';
+        }
+        if (showMerch && merchPctOfBar > 0) {
+            barHtml += '<span class="atl-budget-seg merch" style="width:' + merchPctOfBar + '%" title="Merch shipped"></span>';
+        }
+        barEl.innerHTML = barHtml;
+        barEl.setAttribute(
+            'aria-label',
+            'FY27 budget completion ' + (Math.round(pct * 10) / 10) + ' percent'
+        );
+
+        const legend = [];
+        if (showMusic) {
+            legend.push(
+                '<span class="atl-budget-legend-item"><span class="atl-budget-swatch music" aria-hidden="true"></span>' +
+                'Music <strong>' + money(shippedMusic) + '</strong> / ' + money(FY27_UK_BUDGET.music) + '</span>'
+            );
+        }
+        if (showMerch) {
+            legend.push(
+                '<span class="atl-budget-legend-item"><span class="atl-budget-swatch merch" aria-hidden="true"></span>' +
+                'Merch <strong>' + money(shippedMerch) + '</strong> / ' + money(FY27_UK_BUDGET.merch) + '</span>'
+            );
+        }
+        legendEl.innerHTML = legend.join('');
+    }
+
+    function renderAll() {
+        const months = getAvailableMonths(rows);
+        const allArtists = aggregate(rows).artists;
+        selectedArtists = new Set(selectedArtistList().filter(name => allArtists.some(a => a.artist === name)));
+        const list = snapshotRows();
+        const snapAgg = aggregate(list);
+        const starProduct = snapAgg.products[0];
+
+        document.getElementById('overview-note').textContent =
+            (snapAgg.artistCount ? snapAgg.artistCount + ' artists' : '0 artists') +
+            ' · Atlantic · £ · Google Sheet' +
+            ' · ' + periodNoteLabel(filters.period, months);
+
+        document.getElementById('kpi-artists').textContent = snapAgg.artistCount ? intFmt(snapAgg.artistCount) : '—';
+        document.getElementById('kpi-units').textContent = list.length ? intFmt(snapAgg.units) : '—';
+        document.getElementById('kpi-revenue').textContent = list.length ? money(snapAgg.sales) : '—';
+        document.getElementById('kpi-star').textContent = starProduct
+            ? (starProduct.title + ' (' + money(starProduct.sales) + ')')
+            : '—';
+        const topBody = document.getElementById('top-artists-body');
+        topBody.innerHTML = renderTopTable(snapAgg.artists, 5);
+        bindFloatingTips(topBody);
+
+        renderUkFy27BudgetTracker();
+        renderReportSections();
+        updateArtistButton(snapAgg.artists);
+        if (document.getElementById('artist-modal').classList.contains('open')) {
+            renderArtistModalList(snapAgg.artists);
+        }
+    }
+
+    function bindFilters() {
+        const map = {
+            'filter-product': 'product',
+            'filter-market': 'market',
+            'filter-store': 'store',
+            'filter-rep': 'rep',
+            'filter-period': 'period'
+        };
+        Object.entries(map).forEach(([id, key]) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('change', (e) => {
+                filters[key] = e.target.value;
+                if (key === 'period') updateCustomRangeVisibility();
+                renderAll();
+            });
+        });
+        const customStart = document.getElementById('filter-custom-start');
+        const customEnd = document.getElementById('filter-custom-end');
+        if (customStart) {
+            customStart.addEventListener('change', (e) => {
+                filters.customStart = normalizeMonthInput(e.target.value) || '';
+                renderAll();
+            });
+        }
+        if (customEnd) {
+            customEnd.addEventListener('change', (e) => {
+                filters.customEnd = normalizeMonthInput(e.target.value) || '';
+                renderAll();
+            });
+        }
+    }
+
+    document.getElementById('btn-refresh-sheet')?.addEventListener('click', () => {
+        loadFromGoogleSheet({ silent: false });
+    });
+    document.getElementById('btn-artists-shipped').addEventListener('click', openArtistModal);
+    document.getElementById('btn-close-artist-modal').addEventListener('click', closeArtistModal);
+    document.getElementById('btn-clear-artist').addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearSelectedArtists();
+    });
+    document.getElementById('artist-modal-search').addEventListener('input', (e) => {
+        modalArtistQuery = e.target.value || '';
+        renderArtistModalList(artistsMatchingFilters());
+    });
+    document.getElementById('artist-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'artist-modal') closeArtistModal();
+    });
+    document.addEventListener('scroll', hideFloatingTip, true);
+    window.addEventListener('resize', hideFloatingTip);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            hideFloatingTip();
+            if (document.getElementById('artist-modal').classList.contains('open')) {
+                closeArtistModal();
+            }
+        }
+    });
+    bindFilters();
+
+    (async function boot() {
+        // Open / browser refresh: show last refreshed data only.
+        // Live Sheet pulls happen solely via the Artist Selector Refresh button.
+        const restored = await restoreFeed('weekly');
+        rebuildRows();
+        populateFilterOptions();
+        updateCustomRangeVisibility();
+        renderAll();
+        if (restored.ok) {
+            setLastRefreshedStatus(restored.savedAt, 'ok');
+        } else {
+            setStatus('Click Refresh to load data', 'err');
+        }
+    })();
+})();
+    </script>
+</body>
+</html>

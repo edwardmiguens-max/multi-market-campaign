@@ -4045,13 +4045,31 @@
         const base = raw.replace(MERCH_SIZE_RE, '').replace(/[\(\)\s\-–—]+$/g, '').trim();
         return base || raw || 'Untitled product';
     }
+    /**
+     * Barcodes at or above 1e11 were stored as Excel general format (5.02685E+12).
+     * That string is shared by thousands of different SKUs, so it cannot be a product key.
+     */
+    function productIdIsDistinct(id) {
+        const s = String(id || '').trim();
+        if (!s) return false;
+        if (/e[+-]\d+$/i.test(s)) return false;
+        return true;
+    }
     function productRollupKey(r) {
-        if (r.isArtCard) return 'artcard::' + (String(r.productId || r.title || '').trim() || 'unknown');
+        if (r.isArtCard) {
+            const id = productIdIsDistinct(r.productId)
+                ? String(r.productId).trim()
+                : (cleanProductTitle(r.title) || 'unknown');
+            return 'artcard::' + id;
+        }
         if (r.product === 'merch') {
             return 'merch::' + String(r.artist || '').trim().toLowerCase() + '::' +
                 merchBaseTitle(r.title).toLowerCase();
         }
-        return 'sku::' + (String(r.productId || r.title || '').trim() || 'unknown');
+        if (productIdIsDistinct(r.productId)) return 'sku::' + String(r.productId).trim();
+        const artist = String(r.artist || '').trim().toLowerCase();
+        const title = (cleanProductTitle(r.title) || 'untitled product').toLowerCase();
+        return 'title::' + artist + '::' + title;
     }
     function productDisplayTitle(r) {
         if (r.product === 'merch' && !r.isArtCard) return merchBaseTitle(r.title);
@@ -4333,7 +4351,7 @@
             }
             const rawCategory = String(row[idx.category] || '').trim() || 'Unknown';
             const headerSite = idx.headerSite >= 0 ? String(row[idx.headerSite] || '').trim() : '';
-            const productId = idx.productId >= 0 ? String(row[idx.productId] || '').trim() : '';
+            const productId = idx.productId >= 0 ? normalizeProductId(row[idx.productId]) : '';
             const titleRaw = idx.title >= 0 ? String(row[idx.title] || '').trim() : '';
             const title = cleanProductTitle(titleRaw) || productId || 'Untitled product';
             const artCard = isSignedArtCard(titleRaw) || isSignedArtCard(title);
@@ -4520,8 +4538,24 @@
         return names.find(n => new RegExp('fy\\s*' + fy[1], 'i').test(n)) || null;
     }
 
+    /** Full integer barcodes. Never scientific notation, which collides distinct SKUs. */
+    function normalizeProductId(value) {
+        if (value == null || value === '') return '';
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            const rounded = Math.round(value);
+            if (Math.abs(value - rounded) < 1e-4 && Math.abs(rounded) <= Number.MAX_SAFE_INTEGER) {
+                return String(rounded);
+            }
+        }
+        const s = String(value).trim();
+        if (/^\d+\.0+$/.test(s)) return s.replace(/\.0+$/, '');
+        return s;
+    }
     function sheetToMatrix(sheet) {
-        return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
+        // raw:true keeps 13-digit barcodes as numbers. raw:false applies Excel's General
+        // format, which writes every value >= 1e11 as scientific notation (5.02685E+12)
+        // and merges thousands of SKUs into a few dozen product keys.
+        return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
     }
 
     function readFileAsArrayBuffer(file) {
