@@ -2535,6 +2535,10 @@
             if (storeLabel) {
                 tags.push(`<span class="rep-tag store">${escapeHtml(storeLabel)}</span>`);
             }
+            const storefrontLabel = storefrontBadgeLabel(cd);
+            if (storefrontLabel) {
+                tags.push(`<span class="rep-tag store">${escapeHtml(storefrontLabel)}</span>`);
+            }
             return `<div class="report-tags">${tags.join('')}</div>`;
         }
 
@@ -2555,7 +2559,7 @@
                 </div>
                 <div>${renderReportTags(cd)}</div>
                 <div><span class="metric-label">Orders</span><span class="metric-value">${formatOrders(orders)}</span></div>
-                <div><span class="metric-label">Revenue</span><span class="metric-value revenue">${formatRevenue(revenue)}</span></div>
+                <div><span class="metric-label">Revenue</span><span class="metric-value revenue">${formatReportRevenue(revenue, cd)}</span></div>
                 <div>
                     <span class="metric-label">Last updated</span>
                     <span class="metric-value">${escapeHtml(updated)}</span>
@@ -2603,26 +2607,98 @@
             return parseGlobalOrders(rollup);
         }
 
+        function reportStorefrontKey(cd) {
+            const key = String(cd?.storefrontKey || 'global').trim().toLowerCase();
+            return key || 'global';
+        }
+        function storefrontBadgeLabel(cd) {
+            const key = reportStorefrontKey(cd);
+            if (key === 'global') return '';
+            return String(cd?.storefrontLabel || '').trim() || key.toUpperCase();
+        }
+        function reportCurrencyCode(cd) {
+            const c = String(cd?.currency || cd?.artistRollup?.currency || 'GBP').trim().toUpperCase();
+            return c === 'EUR' || c === 'USD' ? c : 'GBP';
+        }
+        function formatReportRevenue(value, cd) {
+            if (window.WmxCurrency) return window.WmxCurrency.format(value, reportCurrencyCode(cd));
+            return formatRevenue(value);
+        }
+        const STOREFRONT_FX_FROM_GBP = { GBP: 1, USD: 1.27, EUR: 1.17 };
+        function revenueToGbp(amount, currency) {
+            const code = currency || 'GBP';
+            const n = Number(amount) || 0;
+            if (code === 'GBP') return n;
+            if (window.WmxCurrency && typeof window.WmxCurrency.toGbp === 'function') {
+                return window.WmxCurrency.toGbp(n, code);
+            }
+            return n / (STOREFRONT_FX_FROM_GBP[code] || 1);
+        }
+        function rollupOrdersNumber(rollup) {
+            if (!rollup) return 0;
+            if (rollup.ordersCount != null && rollup.ordersCount !== '') return Number(rollup.ordersCount) || 0;
+            return rollupOrderCount(rollup);
+        }
+        function fullestRollupPerStorefront(reports, stored) {
+            const byStore = new Map();
+            const consider = (storeKey, rollup, updated) => {
+                if (!rollup) return;
+                const orders = rollupOrdersNumber(rollup);
+                const prev = byStore.get(storeKey);
+                if (!prev || orders > prev.orders || (orders === prev.orders && updated > prev.updated)) {
+                    byStore.set(storeKey, { rollup, orders, updated });
+                }
+            };
+            if (stored?.storefronts && typeof stored.storefronts === 'object') {
+                return { summed: stored, byStore: null };
+            }
+            if (stored) consider(stored.storefrontKey || 'global', stored, Date.parse(stored.computedAt || 0) || 0);
+            (reports || []).forEach(r => {
+                const cd = r.campaign_data || {};
+                const rollup = cd.artistRollup;
+                if (!rollup) return;
+                consider(reportStorefrontKey(cd), rollup, Date.parse(cd.lastUpdatedAt || rollup.computedAt || 0) || 0);
+            });
+            return { summed: null, byStore };
+        }
+        function sumStorefrontRollups(byStore) {
+            let orders = 0, items = 0, chartUnits = 0, revenueGbp = 0, sessions = 0;
+            let sessionsComplete = true;
+            byStore.forEach(({ rollup }) => {
+                const currency = String(rollup.currency || 'GBP').toUpperCase();
+                orders += rollupOrdersNumber(rollup);
+                items += rollup.itemsCount != null ? Number(rollup.itemsCount) || 0 : parseIntegerField(rollup.items);
+                chartUnits += rollup.chartUnitsCount != null ? Number(rollup.chartUnitsCount) || 0 : parseChartUnits(rollup);
+                const amount = rollup.revenueAmount != null ? Number(rollup.revenueAmount) || 0 : parseGlobalRevenue(rollup);
+                revenueGbp += revenueToGbp(amount, currency);
+                if (rollup.sessionsCount == null || rollup.sessionsCount === '') sessionsComplete = false;
+                else sessions += Number(rollup.sessionsCount) || 0;
+            });
+            return {
+                revenue: '£' + revenueGbp.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                revenueAmount: revenueGbp,
+                currency: 'GBP',
+                orders: Math.round(orders).toLocaleString(),
+                ordersCount: orders,
+                items: Math.round(items).toLocaleString(),
+                itemsCount: items,
+                chartUnits: Math.round(chartUnits).toLocaleString(),
+                chartUnitsCount: chartUnits,
+                sessionsCount: sessionsComplete ? sessions : null,
+                conversionRate: sessionsComplete && sessions > 0
+                    ? ((orders / sessions) * 100).toFixed(1) + '%'
+                    : null,
+                scope: 'storefront_sum'
+            };
+        }
         function getArtistRollupFromReports(reports, artistName) {
             const key = artistNameKey(artistName);
-            if (key && artistRollupByName[key]) return artistRollupByName[key];
-
-            let best = null;
-            let bestOrders = 0;
-            let bestUpdated = 0;
-            for (const r of reports) {
-                const rollup = r.campaign_data?.artistRollup;
-                if (!rollup) continue;
-                const orders = rollupOrderCount(rollup);
-                const updated = Date.parse(r.campaign_data?.lastUpdatedAt || rollup.computedAt || 0) || 0;
-                // Prefer the fullest bank snapshot; tie-break to most recently published.
-                if (orders > bestOrders || (orders === bestOrders && updated > bestUpdated)) {
-                    best = rollup;
-                    bestOrders = orders;
-                    bestUpdated = updated;
-                }
-            }
-            return best;
+            const stored = key ? artistRollupByName[key] : null;
+            const picked = fullestRollupPerStorefront(reports, stored);
+            if (picked.summed) return picked.summed;
+            if (!picked.byStore || !picked.byStore.size) return null;
+            if (picked.byStore.size === 1) return picked.byStore.values().next().value.rollup;
+            return sumStorefrontRollups(picked.byStore);
         }
 
         function setLoadStatus(message, isError) {
@@ -3027,20 +3103,39 @@
             let metrics;
             if (useRollup && rollup) {
                 metrics = {
-                    orders: parseGlobalOrders(rollup),
-                    units: resolveArtistUnits(rollup, cd, ['uk', 'eu', 'us', 'int']),
-                    revenue: parseGlobalRevenue(rollup)
+                    orders: rollupOrdersNumber(rollup),
+                    units: rollup.itemsCount != null ? Number(rollup.itemsCount) || 0 : resolveArtistUnits(rollup, cd, ['uk', 'eu', 'us', 'int']),
+                    revenue: rollup.revenueAmount != null && String(rollup.currency || 'GBP').toUpperCase() === 'GBP'
+                        ? Number(rollup.revenueAmount) || 0
+                        : revenueToGbp(parseGlobalRevenue(rollup), reportCurrencyCode(cd))
                 };
             } else {
-                metrics = markets.reduce((acc, mk) => {
-                    const sliced = sliceMarketByPeriod(cd[mk], range);
-                    return {
-                        orders: acc.orders + sliced.orders,
-                        units: acc.units + sliced.units,
-                        revenue: acc.revenue + sliced.revenue
-                    };
-                }, { orders: 0, units: 0, revenue: 0 });
+                const byStore = new Map();
+                scopedReports.forEach(r => {
+                    const reportCd = r.campaign_data || {};
+                    const sk = reportStorefrontKey(reportCd);
+                    const orders = rollupOrdersNumber(reportCd.artistRollup) || parseGlobalOrders(reportCd.global);
+                    const prev = byStore.get(sk);
+                    if (!prev || orders > prev.orders) byStore.set(sk, { report: r, orders });
+                });
+                metrics = { orders: 0, units: 0, revenue: 0 };
+                byStore.forEach(({ report }) => {
+                    const reportCd = report.campaign_data || {};
+                    const part = markets.reduce((acc, mk) => {
+                        const sliced = sliceMarketByPeriod(reportCd[mk], range);
+                        return {
+                            orders: acc.orders + sliced.orders,
+                            units: acc.units + sliced.units,
+                            revenue: acc.revenue + sliced.revenue
+                        };
+                    }, { orders: 0, units: 0, revenue: 0 });
+                    metrics.orders += part.orders;
+                    metrics.units += part.units;
+                    metrics.revenue += revenueToGbp(part.revenue, reportCurrencyCode(reportCd));
+                });
             }
+
+
 
             const split = getProductSplit(cd);
             metrics = applyProductFilter(metrics, filters.product, split);

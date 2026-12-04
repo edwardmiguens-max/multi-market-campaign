@@ -26,8 +26,15 @@
         return BANK_KINDS[normalizeBankKind(bankKind)];
     }
 
-    function storageKey(artistKey, bankKind) {
-        return bankConfig(bankKind).storagePrefix + slugifyArtistKey(artistKey);
+    function normalizeStorefrontKey(storefrontKey) {
+        const key = String(storefrontKey || 'global').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        return key || 'global';
+    }
+
+    function storageKey(artistKey, bankKind, storefrontKey) {
+        const base = bankConfig(bankKind).storagePrefix + slugifyArtistKey(artistKey);
+        const sf = normalizeStorefrontKey(storefrontKey);
+        return sf === 'global' ? base : base + '::' + sf;
     }
 
     function rowsFromStoredPayload(stored) {
@@ -43,8 +50,10 @@
         if (stored.v === 1) return stored.rowCount || rowsFromStoredPayload(stored).length;
         return 0;
     }
-    function rowStoreKey(artistKey, quarterKey) {
-        return `${slugifyArtistKey(artistKey)}::${quarterKey}`;
+    function rowStoreKey(artistKey, quarterKey, storefrontKey) {
+        const slug = slugifyArtistKey(artistKey);
+        const sf = normalizeStorefrontKey(storefrontKey);
+        return sf === 'global' ? `${slug}::${quarterKey}` : `${slug}::${sf}::${quarterKey}`;
     }
 
     function openRowDb(bankKind) {
@@ -85,7 +94,7 @@
         const db = await openRowDb(getBankKind(bank));
         const stored = await new Promise((resolve, reject) => {
             const tx = db.transaction(IDB_STORE, 'readonly');
-            const req = tx.objectStore(IDB_STORE).get(rowStoreKey(bank.artistKey, quarterKey));
+            const req = tx.objectStore(IDB_STORE).get(rowStoreKey(bank.artistKey, quarterKey, bank.storefrontKey));
             req.onsuccess = () => resolve(req.result ?? null);
             req.onerror = () => reject(req.error);
         });
@@ -105,7 +114,7 @@
             const db = await openRowDb(getBankKind(bank));
             await new Promise((resolve, reject) => {
                 const tx = db.transaction(IDB_STORE, 'readwrite');
-                tx.objectStore(IDB_STORE).put(payload, rowStoreKey(bank.artistKey, quarterKey));
+                tx.objectStore(IDB_STORE).put(payload, rowStoreKey(bank.artistKey, quarterKey, bank.storefrontKey));
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => reject(tx.error);
             });
@@ -180,7 +189,16 @@
         const kind = normalizeBankKind(bankKind);
         const slug = slugifyArtistKey(artistKey);
         const prefix = bankConfig(kind).storagePrefix;
-        try { localStorage.removeItem(prefix + slug); } catch (_e) { /* ignore */ }
+        try {
+            const doomed = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (!key || !key.startsWith(prefix)) continue;
+                const rest = key.slice(prefix.length);
+                if (rest === slug || rest.startsWith(slug + '::')) doomed.push(key);
+            }
+            doomed.forEach(key => localStorage.removeItem(key));
+        } catch (_e) { /* ignore */ }
         // Older saves may have used the display name before slugifying in storageKey.
         try {
             if (artistKey && artistKey !== slug) localStorage.removeItem(prefix + artistKey);
@@ -351,28 +369,31 @@
         return { applied, skipped, undated, quarterKeys };
     }
 
-    function createEmptyBank(artistKey, bankKind) {
+    function createEmptyBank(artistKey, bankKind, storefrontKey) {
         return {
             artistKey: artistKey || 'unknown-artist',
+            storefrontKey: normalizeStorefrontKey(storefrontKey),
             bankKind: normalizeBankKind(bankKind),
             activeQuarter: null,
             quarters: {}
         };
     }
 
-    function loadBank(artistKey, bankKind) {
+    function loadBank(artistKey, bankKind, storefrontKey) {
         const kind = normalizeBankKind(bankKind);
+        const sf = normalizeStorefrontKey(storefrontKey);
         try {
-            const raw = localStorage.getItem(storageKey(artistKey, kind));
-            if (!raw) return createEmptyBank(artistKey, kind);
+            const raw = localStorage.getItem(storageKey(artistKey, kind, sf));
+            if (!raw) return createEmptyBank(artistKey, kind, sf);
             const parsed = JSON.parse(raw);
-            if (!parsed || typeof parsed !== 'object') return createEmptyBank(artistKey, kind);
+            if (!parsed || typeof parsed !== 'object') return createEmptyBank(artistKey, kind, sf);
             parsed.quarters = parsed.quarters || {};
             parsed.artistKey = artistKey;
+            parsed.storefrontKey = sf;
             parsed.bankKind = kind;
             return parsed;
         } catch (_err) {
-            return createEmptyBank(artistKey, kind);
+            return createEmptyBank(artistKey, kind, sf);
         }
     }
 
@@ -380,6 +401,7 @@
         if (!bank?.artistKey) return;
         const payload = {
             artistKey: bank.artistKey,
+            storefrontKey: normalizeStorefrontKey(bank.storefrontKey),
             activeQuarter: bank.activeQuarter || null,
             quarters: {}
         };
@@ -394,7 +416,7 @@
             };
         });
         try {
-            localStorage.setItem(storageKey(bank.artistKey, getBankKind(bank)), JSON.stringify(payload));
+            localStorage.setItem(storageKey(bank.artistKey, getBankKind(bank), bank.storefrontKey), JSON.stringify(payload));
         } catch (_err) { /* quota — bank metadata only */ }
         bank._sessionRows = bank._sessionRows || {};
     }
@@ -525,6 +547,7 @@
 
     global.RepQuarterBank = {
         slugifyArtistKey,
+        normalizeStorefrontKey,
         quarterKeyFromDate,
         quarterBounds,
         quarterLabel,

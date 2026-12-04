@@ -19,7 +19,8 @@ create table if not exists artist_quarters (
   file_name text,
   uploaded_at timestamptz,
   banked_at timestamptz,
-  unique (artist_id, quarter_key)
+  storefront_key text not null default 'global',
+  unique (artist_id, storefront_key, quarter_key)
 );
 
 create index if not exists artist_quarters_artist_idx on artist_quarters (artist_id);
@@ -30,7 +31,8 @@ create table if not exists artist_quarter_chunks (
   quarter_key text not null,
   chunk_index int not null,
   rows jsonb not null,
-  unique (artist_id, quarter_key, chunk_index)
+  storefront_key text not null default 'global',
+  unique (artist_id, storefront_key, quarter_key, chunk_index)
 );
 
 create index if not exists artist_quarter_chunks_lookup_idx

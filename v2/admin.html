@@ -171,6 +171,23 @@
                     </select>
                     <p id="sales-channel-help" class="text-[10px] text-gray-500 mt-1 leading-tight">Eurostore / Rhino reports show a store badge on the label index. Same artist can have D2C and megastore reports separately.</p>
                 </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider mb-1 text-blue-400" for="input-storefront-key">Storefront</label>
+                    <select id="input-storefront-key" class="w-full bg-gray-900 text-xs border border-gray-700 rounded p-1.5 text-white focus:outline-none focus:border-blue-500 cursor-pointer">
+                        <option value="global">Global store</option>
+                        <option value="eu">EU store</option>
+                        <option value="custom">Custom key…</option>
+                    </select>
+                    <input type="text" id="input-storefront-custom" placeholder="e.g. eu-fanstore" class="hidden mt-1 w-full bg-gray-900 text-xs border border-gray-700 rounded p-1.5 text-white focus:outline-none focus:border-blue-500">
+                    <input type="text" id="input-storefront-label" value="Global" placeholder="Label on the index" class="mt-1 w-full bg-gray-900 text-xs border border-gray-700 rounded p-1.5 text-white focus:outline-none focus:border-blue-500">
+                    <label class="block text-[10px] font-bold uppercase tracking-wider mb-1 mt-2 text-blue-400" for="input-storefront-currency">Store currency</label>
+                    <select id="input-storefront-currency" class="w-full bg-gray-900 text-xs border border-gray-700 rounded p-1.5 text-white focus:outline-none focus:border-blue-500 cursor-pointer">
+                        <option value="GBP">GBP (£)</option>
+                        <option value="EUR">EUR (€)</option>
+                        <option value="USD">USD ($)</option>
+                    </select>
+                    <p class="text-[10px] text-gray-500 mt-1 leading-tight">A second store has its own uploads and report. The index adds its units and revenue into this artist. Date-range reports of the same store are not added twice. Unlike currencies are converted to GBP for the artist total.</p>
+                </div>
                 <div id="show-traffic-wrap" class="rounded border border-gray-700/80 bg-gray-900/40 p-2">
                     <label class="flex items-start gap-2 cursor-pointer">
                         <input type="checkbox" id="input-show-traffic" class="rounded mt-0.5 shrink-0">
@@ -189,6 +206,9 @@
                     </button>
                     <button id="btn-new-report-same-artist" type="button" class="hidden w-full py-2 px-4 rounded text-xs font-semibold transition-colors border border-gray-600 text-gray-200 hover:bg-gray-800">
                         New report (same artist data)
+                    </button>
+                    <button id="btn-new-storefront" type="button" class="w-full py-2 px-4 rounded text-xs font-semibold transition-colors border border-gray-600 text-gray-200 hover:bg-gray-800">
+                        New storefront (same artist)
                     </button>
                     <p class="text-[10px] text-gray-500 leading-tight">Publish multiple reports per artist with different campaign names and date filters. The index shows <strong>full artist totals</strong>; each report shows only its selected date range.</p>
                 </div>
@@ -919,6 +939,7 @@
                 bootSetVal('input-artist-name', old.artistName || '');
                 bootSetVal('input-record-label', old.recordLabel || '');
                 bootSetVal('input-sales-channel', old.salesChannel || '');
+                if (typeof applyStorefrontFields === 'function') applyStorefrontFields(old);
                 bootSetVal('input-rep', old.rep || '');
                 const showTrafficEl = document.getElementById('input-show-traffic');
                 if (showTrafficEl && (old.salesChannel === 'eurostore' || old.salesChannel === 'rhino-store') && old.showTrafficSections !== undefined) {
@@ -1245,6 +1266,86 @@
             syncPublishButtons();
             if (windowCurrentCSVData?.length) runDataAggregation();
             else calculateGlobalDashboard();
+        }
+        function resetStorePreview() {
+            windowCurrentCSVData = null;
+            window.__hasCsvData = false;
+            storeData = getEmptyStoreData();
+            ['uk', 'eu', 'us', 'int'].forEach(mk => {
+                if (typeof clearSegmentPreview === 'function') clearSegmentPreview(mk);
+            });
+            calculateGlobalDashboard();
+        }
+        async function retryHydrateMissingQuarters(bank) {
+            if (!bank || typeof RepQuarterBank === 'undefined' || typeof RepQuarterBankSupabase === 'undefined') return;
+            const keys = RepQuarterBank.listQuarterKeys(bank);
+            for (const qk of keys) {
+                const known = Number(bank.quarters?.[qk]?.rowCount) || 0;
+                const loaded = (bank._sessionRows?.[qk] || []).length;
+                if (known > 0 && loaded === 0) {
+                    try {
+                        await RepQuarterBankSupabase.hydrateBankRows(bank, { quarterKeys: [qk] });
+                    } catch (err) {
+                        console.warn('Storefront quarter hydrate failed', qk, err);
+                    }
+                }
+            }
+        }
+        async function reloadStorefrontBank() {
+            v2QuarterBank = null;
+            v2TrafficQuarterBank = null;
+            resetStorePreview();
+            await initV2QuarterBank({ hydrateRows: true });
+            await initV2TrafficQuarterBank({ hydrateRows: true });
+            await retryHydrateMissingQuarters(v2QuarterBank);
+            const loaded = await rebuildCsvFromBank();
+            if (loaded && windowCurrentCSVData?.length) {
+                runDataAggregation();
+                renderCsvUploadStatus(`${getStorefrontLabel()} sales bank loaded`, 'ok');
+                return;
+            }
+            resetStorePreview();
+            const expected = v2QuarterBank ? (RepQuarterBank.buildBankSummary(v2QuarterBank).totalRows || 0) : 0;
+            ingestionWarnings = [expected
+                ? `${getStorefrontLabel()} has ${expected.toLocaleString()} banked rows, but they did not load. Select the artist again.`
+                : `${getStorefrontLabel()} has no sales rows yet. Upload this store's Master Sales CSV.`];
+            renderWarnings();
+            renderCsvUploadStatus(expected ? `${getStorefrontLabel()} — rows did not load` : `${getStorefrontLabel()} — upload sales data to begin`, expected ? 'err' : 'wait');
+        }
+        async function onStorefrontPresetChange() {
+            const key = getStorefrontKey();
+            const label = document.getElementById('input-storefront-label');
+            const currency = document.getElementById('input-storefront-currency');
+            if (key === 'eu') {
+                if (label && (!label.value || label.value === 'Global')) label.value = 'EU store';
+                if (currency) currency.value = 'EUR';
+            } else if (key === 'global') {
+                if (label && (!label.value || label.value === 'EU store')) label.value = 'Global';
+                if (currency && currency.value === 'EUR') currency.value = 'GBP';
+            }
+            syncStorefrontCustomVisibility();
+            await reloadStorefrontBank();
+        }
+        function startNewStorefront() {
+            const artistName = document.getElementById('input-artist-name')?.value?.trim();
+            if (!artistName) return alert('Enter or select an artist first.');
+            activeLoadedReportId = null;
+            loadedCampaignName = null;
+            loadedHiddenFromLabelIndex = false;
+            window.__loadedHiddenFromLabelIndex = false;
+            window.activeLoadedReportId = null;
+            const dropdown = document.getElementById('select-campaign-directory');
+            if (dropdown) dropdown.value = '';
+            const nameInput = document.getElementById('input-campaign-name');
+            if (nameInput) nameInput.value = '';
+            if (document.getElementById('input-campaign-start')) document.getElementById('input-campaign-start').value = '';
+            if (document.getElementById('input-campaign-end')) document.getElementById('input-campaign-end').value = '';
+            document.getElementById('btn-clear-load')?.classList.add('hidden');
+            document.getElementById('publish-result')?.classList.add('hidden');
+            const sel = document.getElementById('input-storefront-key');
+            if (sel && getStorefrontKey() === 'global') sel.value = 'eu';
+            syncPublishButtons();
+            onStorefrontPresetChange();
         }
         const productImages = { p1: null, p2: null, p3: null, p4: null };
         let comparisonModel = { markets: {}, periodOrder: [] };
@@ -1696,20 +1797,20 @@ VISUALIZE sessions TYPE horizontal_bar`
                 return null;
             }
             const loadToken = ++v2BankLoadToken;
-            const prevSessionRows = (v2QuarterBank?.artistKey === bankName && v2QuarterBank._sessionRows)
+            const prevSessionRows = (currentBankMatches(v2QuarterBank, bankName) && v2QuarterBank._sessionRows)
                 ? { ...v2QuarterBank._sessionRows } : null;
             setV2QuarterNote('Loading bank…');
             const supabaseOk = await probeV2SupabaseTables();
             try {
                 if (supabaseOk && typeof RepQuarterBankSupabase !== 'undefined') {
-                    v2QuarterBank = await RepQuarterBankSupabase.loadBankFromSupabase(bankName, getRecordLabelForBank());
+                    v2QuarterBank = await RepQuarterBankSupabase.loadBankFromSupabase(bankName, getRecordLabelForBank(), getStorefrontKey());
                     if (loadToken !== v2BankLoadToken) return v2QuarterBank;
                 } else {
-                    v2QuarterBank = RepQuarterBank.loadBank(bankName);
+                    v2QuarterBank = RepQuarterBank.loadBank(bankName, 'sales', getStorefrontKey());
                 }
             } catch (err) {
                 console.warn('Supabase bank load failed, using local cache:', err);
-                v2QuarterBank = RepQuarterBank.loadBank(bankName);
+                v2QuarterBank = RepQuarterBank.loadBank(bankName, 'sales', getStorefrontKey());
                 setV2QuarterNote(`Cloud load failed — local cache only (${err.message || err})`);
             }
             if (options?.hydrateRows !== false) {
@@ -1892,7 +1993,7 @@ VISUALIZE sessions TYPE horizontal_bar`
                 renderTrafficQuarterBankUI();
                 return null;
             }
-            v2TrafficQuarterBank = RepQuarterBank.loadBank(bankName, 'traffic');
+            v2TrafficQuarterBank = RepQuarterBank.loadBank(bankName, 'traffic', getStorefrontKey());
             if (options?.hydrateRows !== false) {
                 await RepQuarterBank.hydrateBankRowsLocal(v2TrafficQuarterBank);
             }
@@ -2010,9 +2111,9 @@ VISUALIZE sessions TYPE horizontal_bar`
                 return;
             }
 
-            if (!v2TrafficQuarterBank || v2TrafficQuarterBank.artistKey !== bankName) {
+            if (!currentBankMatches(v2TrafficQuarterBank, bankName)) {
                 await initV2TrafficQuarterBank({ hydrateRows: true });
-                if (!v2TrafficQuarterBank) v2TrafficQuarterBank = RepQuarterBank.loadBank(bankName, 'traffic');
+                if (!v2TrafficQuarterBank) v2TrafficQuarterBank = RepQuarterBank.loadBank(bankName, 'traffic', getStorefrontKey());
             } else {
                 await ensureTrafficBankHydrated();
             }
@@ -2208,13 +2309,32 @@ VISUALIZE sessions TYPE horizontal_bar`
             if (startEl) startEl.value = '';
             if (endEl) endEl.value = '';
             runDataAggregation();
+            let revenueAmount = 0;
+            let ordersCount = 0;
+            let itemsCount = 0;
+            let sessionsCount = hasUploadedTrafficData() ? 0 : null;
+            Object.values(storeData || {}).forEach(d => {
+                if (!d?.loaded) return;
+                revenueAmount += Number(d.revenue) || 0;
+                itemsCount += Number(d.items) || 0;
+                ordersCount += d.orders?.size || 0;
+                if (sessionsCount != null) sessionsCount += Number(d.traffic?.sessions) || 0;
+            });
             const chartUnits = ['uk', 'eu', 'us', 'int'].reduce((sum, mk) => sum + getMarketChartUnits(mk), 0);
             const rollup = {
-                revenue: document.getElementById('kpi-revenue')?.textContent || '£0.00',
+                revenue: document.getElementById('kpi-revenue')?.textContent || formatAdminMoney(revenueAmount),
+                revenueAmount,
+                currency: getStorefrontCurrency(),
+                storefrontKey: getStorefrontKey(),
+                storefrontLabel: getStorefrontLabel(),
                 orders: document.getElementById('kpi-orders')?.textContent || '0',
+                ordersCount,
                 items: document.getElementById('kpi-items')?.textContent || '0',
-                aov: document.getElementById('kpi-aov')?.textContent || '£0.00',
+                itemsCount,
+                aov: document.getElementById('kpi-aov')?.textContent || formatAdminMoney(0),
                 chartUnits: chartUnits.toLocaleString(),
+                chartUnitsCount: chartUnits,
+                sessionsCount,
                 scope: 'full_bank',
                 computedAt: new Date().toISOString()
             };
@@ -2292,6 +2412,65 @@ VISUALIZE sessions TYPE horizontal_bar`
         }
         function getSelectedSalesChannel() {
             return document.getElementById('input-sales-channel')?.value?.trim() || '';
+        }
+        function getStorefrontKey() {
+            const sel = document.getElementById('input-storefront-key')?.value || 'global';
+            if (sel === 'custom') {
+                const raw = document.getElementById('input-storefront-custom')?.value || '';
+                return (typeof RepQuarterBank !== 'undefined' && RepQuarterBank.normalizeStorefrontKey)
+                    ? RepQuarterBank.normalizeStorefrontKey(raw)
+                    : (String(raw).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'global');
+            }
+            return sel === 'eu' ? 'eu' : 'global';
+        }
+        function getStorefrontLabel() {
+            const typed = document.getElementById('input-storefront-label')?.value?.trim();
+            if (typed) return typed;
+            const key = getStorefrontKey();
+            if (key === 'eu') return 'EU store';
+            if (key === 'global') return 'Global';
+            return key;
+        }
+        function getStorefrontCurrency() {
+            const c = String(document.getElementById('input-storefront-currency')?.value || 'GBP').toUpperCase();
+            return c === 'EUR' || c === 'USD' ? c : 'GBP';
+        }
+        function formatAdminMoney(amount) {
+            const symbol = getStorefrontCurrency() === 'EUR' ? '€' : getStorefrontCurrency() === 'USD' ? '$' : '£';
+            return symbol + Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        function syncStorefrontCustomVisibility() {
+            const custom = document.getElementById('input-storefront-custom');
+            const sel = document.getElementById('input-storefront-key');
+            if (!custom || !sel) return;
+            custom.classList.toggle('hidden', sel.value !== 'custom');
+        }
+        function applyStorefrontFields(old) {
+            const key = String(old?.storefrontKey || 'global').trim().toLowerCase() || 'global';
+            const sel = document.getElementById('input-storefront-key');
+            const custom = document.getElementById('input-storefront-custom');
+            if (sel) {
+                if (key === 'global' || key === 'eu') sel.value = key;
+                else {
+                    sel.value = 'custom';
+                    if (custom) custom.value = key;
+                }
+            }
+            const label = document.getElementById('input-storefront-label');
+            if (label) label.value = old?.storefrontLabel || (key === 'eu' ? 'EU store' : key === 'global' ? 'Global' : key);
+            const currency = document.getElementById('input-storefront-currency');
+            if (currency) {
+                const c = String(old?.currency || (key === 'eu' ? 'EUR' : 'GBP')).toUpperCase();
+                currency.value = c === 'EUR' || c === 'USD' ? c : 'GBP';
+            }
+            syncStorefrontCustomVisibility();
+        }
+        function currentBankMatches(bank, bankName) {
+            if (!bank || bank.artistKey !== bankName) return false;
+            const sf = (typeof RepQuarterBank !== 'undefined' && RepQuarterBank.normalizeStorefrontKey)
+                ? RepQuarterBank.normalizeStorefrontKey(bank.storefrontKey)
+                : (bank.storefrontKey || 'global');
+            return sf === getStorefrontKey();
         }
         function isMegastoreSalesChannel(channel) {
             return channel === 'eurostore' || channel === 'rhino-store';
@@ -5358,9 +5537,9 @@ VISUALIZE sessions TYPE horizontal_bar`
                     const standoutSectionTitle = getStandoutSectionTitle(chartMode);
                     const topStandoutProducts = Object.entries(d.musicProducts).sort((a,b)=>b[1].revenue-a[1].revenue).slice(0,5);
                     const segmentPayload = {
-                        revenue: `£${d.revenue.toLocaleString(undefined,{minimumFractionDigits:2})}`,
+                        revenue: formatAdminMoney(d.revenue),
                         items: d.items.toLocaleString(), orders: ordersCount.toLocaleString(),
-                        aov: `£${(ordersCount > 0 ? d.revenue/ordersCount : 0).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2})}`,
+                        aov: formatAdminMoney(ordersCount > 0 ? d.revenue/ordersCount : 0),
                         trafficAvailable: traffic.trafficAvailable,
                         sessions: traffic.sessions, atcRate: traffic.atcRate, conversionRate: traffic.conversionRate, upt: traffic.upt, mobilePerc: traffic.mobilePerc, desktopPct: traffic.desktopPct, rawProducts: d.products, topProducts: Object.entries(d.products).sort((a,b)=>b[1].revenue-a[1].revenue).slice(0,5), topStandoutProducts, topMusicFormats: topStandoutProducts, standoutSectionTitle, musicProducts: d.musicProducts, merch: d.merch, campaignChartUnits: getMarketChartUnits(k), campaignChartMode: chartMode, campaignChartUnitsLabel: getCampaignChartUnitsLabel(chartMode), euTopCountries: k === 'eu' ? getEuTopCountriesForDisplay() : undefined, intTopCountries: k === 'int' ? getIntTopCountriesForDisplay() : undefined
                     };
@@ -5375,10 +5554,10 @@ VISUALIZE sessions TYPE horizontal_bar`
                 }
             });
 
-            document.getElementById('kpi-revenue').textContent = `£${gRev.toLocaleString(undefined,{minimumFractionDigits:2})}`;
+            document.getElementById('kpi-revenue').textContent = formatAdminMoney(gRev);
             document.getElementById('kpi-items').textContent = gItems.toLocaleString();
             document.getElementById('kpi-orders').textContent = gOrders.toLocaleString();
-            document.getElementById('kpi-aov').textContent = `£${(gOrders > 0 ? gRev/gOrders : 0).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2})}`;
+            document.getElementById('kpi-aov').textContent = formatAdminMoney(gOrders > 0 ? gRev/gOrders : 0);
             
             if(regionPieChart) {
                 const hasUs = storeHasDedicatedUsMarket();
@@ -5476,6 +5655,7 @@ VISUALIZE sessions TYPE horizontal_bar`
                 lastLoadedArtistKey = null;
             }
             refreshArtistDirectory().then(() => syncArtistDirectorySelect());
+            applyStorefrontFields(old);
             restoreV2BankFromPayload(old);
             if (document.getElementById('input-record-label')) document.getElementById('input-record-label').value = old.recordLabel || '';
             if (document.getElementById('input-sales-channel')) document.getElementById('input-sales-channel').value = old.salesChannel || '';
@@ -6186,9 +6366,9 @@ VISUALIZE sessions TYPE horizontal_bar`
             }
 
             await probeV2SupabaseTables();
-            if (!v2QuarterBank || v2QuarterBank.artistKey !== bankName) {
+            if (!currentBankMatches(v2QuarterBank, bankName)) {
                 await initV2QuarterBank({ hydrateRows: true });
-                if (!v2QuarterBank) v2QuarterBank = RepQuarterBank.loadBank(bankName);
+                if (!v2QuarterBank) v2QuarterBank = RepQuarterBank.loadBank(bankName, 'sales', getStorefrontKey());
             } else {
                 await ensureBankHydrated();
             }
@@ -6962,7 +7142,7 @@ VISUALIZE sessions TYPE horizontal_bar`
                     const topMerchProductsArr = Object.entries(d.merchProducts || {}).sort((a,b)=>(b[1]?.revenue || 0)-(a[1]?.revenue || 0)).slice(0,5).map(([pName, metrics]) => [pName, { units: metrics?.units || 0, revenue: metrics?.revenue || 0 }]);
                     const euTopCountries = prefix === 'eu' ? getEuTopCountriesForDisplay() : undefined;
                     const intTopCountries = prefix === 'int' ? getIntTopCountriesForDisplay() : undefined;
-                    return { revenue: `£${revNum.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2})}`, items: itemsNum.toLocaleString(), orders: ordersCount.toLocaleString(), aov: `£${aovNum.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2})}`, sessions: sessions, atcRate: atcRate, conversionRate: convRate, upt: upt, mobilePerc: d.traffic?.mobile || 85, desktopPct: d.traffic?.desktop || 15, topProducts: topProductsArr, topStandoutProducts, topMusicFormats: topStandoutProducts, topMerchProducts: topMerchProductsArr, standoutSectionTitle, campaignChartMode: chartMode, campaignChartUnitsLabel: getCampaignChartUnitsLabel(chartMode), weekly: d.weekly || {}, daily: d.daily || {}, weeklyUnits: d.weeklyUnits || {}, dailyUnits: d.dailyUnits || {}, weeklyMusicRev: d.weeklyMusicRev || {}, weeklyProductUnits: buildWeeklyProductUnits(prefix), dailyProducts: slimDailyProductsForPublish(d.dailyProducts), campaignChartUnits, euTopCountries, intTopCountries, merch: safeMerch };
+                    return { revenue: formatAdminMoney(revNum), items: itemsNum.toLocaleString(), orders: ordersCount.toLocaleString(), aov: formatAdminMoney(aovNum), sessions: sessions, atcRate: atcRate, conversionRate: convRate, upt: upt, mobilePerc: d.traffic?.mobile || 85, desktopPct: d.traffic?.desktop || 15, topProducts: topProductsArr, topStandoutProducts, topMusicFormats: topStandoutProducts, topMerchProducts: topMerchProductsArr, standoutSectionTitle, campaignChartMode: chartMode, campaignChartUnitsLabel: getCampaignChartUnitsLabel(chartMode), weekly: d.weekly || {}, daily: d.daily || {}, weeklyUnits: d.weeklyUnits || {}, dailyUnits: d.dailyUnits || {}, weeklyMusicRev: d.weeklyMusicRev || {}, weeklyProductUnits: buildWeeklyProductUnits(prefix), dailyProducts: slimDailyProductsForPublish(d.dailyProducts), campaignChartUnits, euTopCountries, intTopCountries, merch: safeMerch };
                 };
 
                 const buildIndexOverviewFromSegments = (segments) => {
@@ -7008,7 +7188,7 @@ VISUALIZE sessions TYPE horizontal_bar`
                 const payload = {
                     runtimeVersion: RUNTIME_VERSION,
                     sourceOfTruth: { canonical: 'html', txtRole: 'snapshot_only', model: 'v2-quarter-bank' },
-                    title: document.getElementById('input-title')?.value || 'GLOBAL ROLLUP REPORT', setupBy: document.getElementById('input-setup-by')?.value.trim() || '', artistName: document.getElementById('input-artist-name')?.value.trim() || '', recordLabel: document.getElementById('input-record-label')?.value || '', salesChannel: document.getElementById('input-sales-channel')?.value || '', showTrafficSections: getShowTrafficSections(), rep: document.getElementById('input-rep')?.value || '', fontFamily: document.getElementById('input-font')?.value || 'Inter', fontSizeScaleHeader: document.getElementById('input-font-size-header')?.value || '16', fontSizeScaleAccordion: document.getElementById('input-font-size-accordion')?.value || '16', fontSizeScaleBody: document.getElementById('input-font-size-body')?.value || '16', logoScale: document.getElementById('input-logo-scale')?.value || '100', logoColorOverlay: document.getElementById('input-logo-color-overlay')?.checked !== false, campaignChartMode: getCampaignChartMode(), campaignChartProducts: getCampaignChartProducts(), storeHasUsMarket: document.getElementById('input-store-has-us-market')?.checked !== false, logoBase64: globalLogoBase64 || null, faviconBase64: globalFaviconBase64 || null, productImages: productImages || { p1: null, p2: null, p3: null, p4: null },
+                    title: document.getElementById('input-title')?.value || 'GLOBAL ROLLUP REPORT', setupBy: document.getElementById('input-setup-by')?.value.trim() || '', artistName: document.getElementById('input-artist-name')?.value.trim() || '', recordLabel: document.getElementById('input-record-label')?.value || '', salesChannel: document.getElementById('input-sales-channel')?.value || '', storefrontKey: getStorefrontKey(), storefrontLabel: getStorefrontLabel(), currency: getStorefrontCurrency(), showTrafficSections: getShowTrafficSections(), rep: document.getElementById('input-rep')?.value || '', fontFamily: document.getElementById('input-font')?.value || 'Inter', fontSizeScaleHeader: document.getElementById('input-font-size-header')?.value || '16', fontSizeScaleAccordion: document.getElementById('input-font-size-accordion')?.value || '16', fontSizeScaleBody: document.getElementById('input-font-size-body')?.value || '16', logoScale: document.getElementById('input-logo-scale')?.value || '100', logoColorOverlay: document.getElementById('input-logo-color-overlay')?.checked !== false, campaignChartMode: getCampaignChartMode(), campaignChartProducts: getCampaignChartProducts(), storeHasUsMarket: document.getElementById('input-store-has-us-market')?.checked !== false, logoBase64: globalLogoBase64 || null, faviconBase64: globalFaviconBase64 || null, productImages: productImages || { p1: null, p2: null, p3: null, p4: null },
                     sectionNames: { global: document.getElementById('input-name-global')?.value || '1. Global Dashboard Summary', uk: document.getElementById('input-name-uk')?.value || '2. United Kingdom Market Insights', eu: document.getElementById('input-name-eu')?.value || '3. European Union Market Insights', us: document.getElementById('input-name-us')?.value || '4. United States Market Insights', int: document.getElementById('input-name-int')?.value || '5. Rest of World / International Insights', countries: document.getElementById('input-name-countries')?.value || '6. Top Countries' },
                     campaignDates: getCampaignDates(),
                     timelineGranularity: timelineForPublish.granularity,
@@ -7017,7 +7197,7 @@ VISUALIZE sessions TYPE horizontal_bar`
                     attachedPriorCampaign: buildAttachedPriorCampaignPayload(),
                     colors: { logo: document.getElementById('color-logo')?.value || '#202223', accordion: document.getElementById('color-accordion')?.value || '#202223', bg: document.getElementById('color-bg')?.value || '#f6f6f7', cardBg: document.getElementById('color-card')?.value || '#ffffff', primary: document.getElementById('color-primary')?.value || '#008060', secondary: document.getElementById('color-secondary')?.value || '#5c6ac4', tertiary: document.getElementById('color-tertiary')?.value || '#9c6ade', quaternary: document.getElementById('color-quaternary')?.value || '#47c1bf', toteBag: document.getElementById('color-tote-bag')?.value || '#6371c7', mapGradientDark: document.getElementById('color-map-gradient-dark')?.value || '#005bd3', cardHeaderText: document.getElementById('color-card-header-text')?.value || '#6d7175', accordionHeaderText: document.getElementById('color-accordion-header-text')?.value || '#ffffff', textColor: document.getElementById('color-body-font')?.value || '#202223' },
                     globalChartData: [ Number(storeData.uk?.revenue || 0), Number(storeData.eu?.revenue || 0), Number(storeData.us?.revenue || 0), Number(storeData.int?.revenue || 0) ],
-                    global: { revenue: document.getElementById('kpi-revenue')?.textContent || '£0.00', items: document.getElementById('kpi-items')?.textContent || '0', orders: document.getElementById('kpi-orders')?.textContent || '0', aov: document.getElementById('kpi-aov')?.textContent || '£0.00' },
+                    global: { revenue: document.getElementById('kpi-revenue')?.textContent || formatAdminMoney(0), items: document.getElementById('kpi-items')?.textContent || '0', orders: document.getElementById('kpi-orders')?.textContent || '0', aov: document.getElementById('kpi-aov')?.textContent || formatAdminMoney(0), currency: getStorefrontCurrency() },
                     uk: marketSegmentWithoutProductMatrix(packagedMarkets.uk),
                     eu: marketSegmentWithoutProductMatrix(packagedMarkets.eu),
                     us: marketSegmentWithoutProductMatrix(packagedMarkets.us),
@@ -7137,6 +7317,18 @@ VISUALIZE sessions TYPE horizontal_bar`
                 e.preventDefault();
                 startNewReportSameArtist();
             });
+            document.getElementById('btn-new-storefront')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                startNewStorefront();
+            });
+            document.getElementById('input-storefront-key')?.addEventListener('change', () => {
+                onStorefrontPresetChange();
+            });
+            document.getElementById('input-storefront-currency')?.addEventListener('change', () => {
+                if (windowCurrentCSVData?.length) runDataAggregation();
+                else calculateGlobalDashboard();
+            });
+            syncStorefrontCustomVisibility();
             window.syncPublishButtons = syncPublishButtons;
 
             if(typeof Chart !== 'undefined') {

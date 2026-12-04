@@ -42,6 +42,11 @@
         return data;
     }
 
+    function storefrontKeyOf(bankOrKey) {
+        const raw = bankOrKey && typeof bankOrKey === 'object' ? bankOrKey.storefrontKey : bankOrKey;
+        return global.RepQuarterBank.normalizeStorefrontKey(raw);
+    }
+
     function mapQuartersToBank(bank, quarters) {
         (quarters || []).forEach(q => {
             bank.quarters[q.quarter_key] = {
@@ -54,38 +59,58 @@
         });
     }
 
-    async function loadBankFromSupabase(artistName, recordLabel) {
+    async function loadBankFromSupabase(artistName, recordLabel, storefrontKey) {
         const client = getClient();
         if (!client) throw new Error('Supabase client not ready.');
+        const sf = storefrontKeyOf(storefrontKey);
         const artist = await ensureArtist(client, artistName, recordLabel);
         const { data: quarters, error } = await client
             .from('artist_quarters')
-            .select('quarter_key, status, row_count, file_name, uploaded_at, banked_at')
+            .select('quarter_key, status, row_count, file_name, uploaded_at, banked_at, storefront_key')
             .eq('artist_id', artist.id)
+            .eq('storefront_key', sf)
             .order('quarter_key');
         if (error) throw error;
 
-        const bank = global.RepQuarterBank.createEmptyBank(artistName);
+        const bank = global.RepQuarterBank.createEmptyBank(artistName, 'sales', sf);
         bank.artistId = artist.id;
-        bank.activeQuarter = artist.active_quarter || null;
+        bank.storefrontKey = sf;
+        bank.activeQuarter = null;
         bank._supabase = true;
         bank._sessionRows = {};
         mapQuartersToBank(bank, quarters);
+        const active = (quarters || []).find(q => q.status === 'active');
+        bank.activeQuarter = active?.quarter_key || (quarters && quarters.length ? quarters[quarters.length - 1].quarter_key : null);
         return bank;
     }
 
-    async function loadQuarterRows(client, artistId, quarterKey) {
-        const { data, error } = await client
-            .from('artist_quarter_chunks')
-            .select('chunk_index, rows')
-            .eq('artist_id', artistId)
-            .eq('quarter_key', quarterKey)
-            .order('chunk_index', { ascending: true });
-        if (error) throw error;
+    async function loadQuarterRows(client, artistId, quarterKey, storefrontKey) {
+        const sf = storefrontKeyOf(storefrontKey);
         const out = [];
-        (data || []).forEach(chunk => {
-            if (Array.isArray(chunk.rows)) chunk.rows.forEach(r => out.push(r));
-        });
+        const pageSize = 8;
+        for (let from = 0; ; from += pageSize) {
+            let data = null;
+            let error = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const res = await client
+                    .from('artist_quarter_chunks')
+                    .select('chunk_index, rows')
+                    .eq('artist_id', artistId)
+                    .eq('storefront_key', sf)
+                    .eq('quarter_key', quarterKey)
+                    .order('chunk_index', { ascending: true })
+                    .range(from, from + pageSize - 1);
+                data = res.data;
+                error = res.error;
+                if (!error) break;
+            }
+            if (error) throw error;
+            if (!data || !data.length) break;
+            data.forEach(chunk => {
+                if (Array.isArray(chunk.rows)) chunk.rows.forEach(r => out.push(r));
+            });
+            if (data.length < pageSize) break;
+        }
         return out;
     }
 
@@ -102,8 +127,10 @@
                 : global.RepQuarterBank.listQuarterKeys(bank);
         bank._sessionRows = bank._sessionRows || {};
         for (const qk of keys) {
-            if (bank._sessionRows[qk]?.length) continue;
-            const rows = await loadQuarterRows(client, bank.artistId, qk);
+            const known = Number(bank.quarters?.[qk]?.rowCount) || 0;
+            const have = bank._sessionRows[qk]?.length || 0;
+            if (have && (!known || have >= known)) continue;
+            const rows = await loadQuarterRows(client, bank.artistId, qk, bank.storefrontKey);
             bank._sessionRows[qk] = rows;
             if (bank.quarters[qk]) {
                 bank.quarters[qk].rows = rows;
@@ -118,10 +145,12 @@
         const client = getClient();
         if (!client) throw new Error('Supabase client not ready.');
 
+        const sf = storefrontKeyOf(bank);
         const { data: existing, error: readErr } = await client
             .from('artist_quarters')
             .select('status')
             .eq('artist_id', bank.artistId)
+            .eq('storefront_key', sf)
             .eq('quarter_key', quarterKey)
             .maybeSingle();
         if (readErr) throw readErr;
@@ -133,6 +162,7 @@
             .from('artist_quarter_chunks')
             .delete()
             .eq('artist_id', bank.artistId)
+            .eq('storefront_key', sf)
             .eq('quarter_key', quarterKey);
         if (delErr) throw delErr;
 
@@ -140,6 +170,7 @@
         for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
             chunks.push({
                 artist_id: bank.artistId,
+                storefront_key: sf,
                 quarter_key: quarterKey,
                 chunk_index: Math.floor(i / CHUNK_SIZE),
                 rows: rows.slice(i, i + CHUNK_SIZE)
@@ -154,19 +185,22 @@
         const now = new Date().toISOString();
         const { error: qErr } = await client.from('artist_quarters').upsert({
             artist_id: bank.artistId,
+            storefront_key: sf,
             quarter_key: quarterKey,
             status: 'active',
             row_count: rows.length,
             file_name: meta?.fileName || null,
             uploaded_at: now
-        }, { onConflict: 'artist_id,quarter_key' });
+        }, { onConflict: 'artist_id,storefront_key,quarter_key' });
         if (qErr) throw qErr;
 
-        const { error: aErr } = await client.from('artists').update({
-            active_quarter: quarterKey,
-            updated_at: now
-        }).eq('id', bank.artistId);
-        if (aErr) throw aErr;
+        if (sf === 'global') {
+            const { error: aErr } = await client.from('artists').update({
+                active_quarter: quarterKey,
+                updated_at: now
+            }).eq('id', bank.artistId);
+            if (aErr) throw aErr;
+        }
 
         bank.activeQuarter = quarterKey;
         bank._sessionRows = bank._sessionRows || {};
@@ -196,23 +230,28 @@
             .from('artist_quarters')
             .update(updates)
             .eq('artist_id', bank.artistId)
+            .eq('storefront_key', storefrontKeyOf(bank))
             .eq('quarter_key', quarterKey);
         if (error) throw error;
 
         if (status === 'active') {
-            await client.from('artists').update({
-                active_quarter: quarterKey,
-                updated_at: new Date().toISOString()
-            }).eq('id', bank.artistId);
+            if (storefrontKeyOf(bank) === 'global') {
+                await client.from('artists').update({
+                    active_quarter: quarterKey,
+                    updated_at: new Date().toISOString()
+                }).eq('id', bank.artistId);
+            }
             bank.activeQuarter = quarterKey;
         } else if (status === 'banked' && bank.activeQuarter === quarterKey) {
             const next = global.RepQuarterBank.listQuarterKeys(bank)
                 .find(qk => qk !== quarterKey && bank.quarters[qk]?.status === 'active');
             bank.activeQuarter = next || null;
-            await client.from('artists').update({
-                active_quarter: bank.activeQuarter,
-                updated_at: new Date().toISOString()
-            }).eq('id', bank.artistId);
+            if (storefrontKeyOf(bank) === 'global') {
+                await client.from('artists').update({
+                    active_quarter: bank.activeQuarter,
+                    updated_at: new Date().toISOString()
+                }).eq('id', bank.artistId);
+            }
         }
 
         if (bank.quarters[quarterKey]) {
@@ -223,18 +262,109 @@
         return bank;
     }
 
+    function numericField(value) {
+        if (value == null || value === '') return 0;
+        const n = Number(String(value).replace(/[^0-9.-]/g, ''));
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    function contributionFromRollup(rollup, storefrontKey) {
+        const currency = String(rollup?.currency || 'GBP').toUpperCase();
+        return {
+            key: storefrontKey,
+            label: rollup?.storefrontLabel || (storefrontKey === 'global' ? 'Global' : storefrontKey),
+            currency: currency === 'EUR' || currency === 'USD' ? currency : 'GBP',
+            revenueAmount: rollup?.revenueAmount != null ? numericField(rollup.revenueAmount) : numericField(rollup?.revenue),
+            ordersCount: rollup?.ordersCount != null ? numericField(rollup.ordersCount) : numericField(rollup?.orders),
+            itemsCount: rollup?.itemsCount != null ? numericField(rollup.itemsCount) : numericField(rollup?.items),
+            chartUnitsCount: rollup?.chartUnitsCount != null ? numericField(rollup.chartUnitsCount) : numericField(rollup?.chartUnits),
+            sessionsCount: rollup?.sessionsCount == null || rollup.sessionsCount === '' ? null : numericField(rollup.sessionsCount),
+            computedAt: rollup?.computedAt || null
+        };
+    }
+
+    function toGbp(amount, currency) {
+        const code = currency || 'GBP';
+        const n = Number(amount) || 0;
+        if (code === 'GBP') return n;
+        const perGbp = code === 'EUR' ? 1.17 : code === 'USD' ? 1.27 : 1;
+        return n / perGbp;
+    }
+
+    function formatGbp(amount) {
+        return '£' + Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function sumStorefrontRollup(storefronts) {
+        let orders = 0;
+        let items = 0;
+        let chartUnits = 0;
+        let revenueGbp = 0;
+        let sessions = 0;
+        let sessionsComplete = true;
+        Object.values(storefronts || {}).forEach(part => {
+            orders += numericField(part.ordersCount);
+            items += numericField(part.itemsCount);
+            chartUnits += numericField(part.chartUnitsCount);
+            revenueGbp += toGbp(part.revenueAmount, part.currency);
+            if (part.sessionsCount == null) sessionsComplete = false;
+            else sessions += numericField(part.sessionsCount);
+        });
+        const aov = orders > 0 ? revenueGbp / orders : 0;
+        return {
+            revenue: formatGbp(revenueGbp),
+            revenueAmount: revenueGbp,
+            currency: 'GBP',
+            revenueCurrency: 'GBP',
+            orders: Math.round(orders).toLocaleString(),
+            ordersCount: orders,
+            items: Math.round(items).toLocaleString(),
+            itemsCount: items,
+            aov: formatGbp(aov),
+            chartUnits: Math.round(chartUnits).toLocaleString(),
+            chartUnitsCount: chartUnits,
+            sessionsCount: sessionsComplete ? sessions : null,
+            conversionRate: sessionsComplete && sessions > 0
+                ? ((orders / sessions) * 100).toFixed(1) + '%'
+                : null,
+            scope: 'storefront_sum',
+            storefronts
+        };
+    }
+
     async function saveArtistRollup(bank, rollup) {
         if (!bank?.artistId || !rollup) return;
         const client = getClient();
         if (!client) return;
+        const sf = storefrontKeyOf(bank);
         const summary = global.RepQuarterBank.buildBankSummary(bank);
+        const { data: existing, error: readErr } = await client
+            .from('artist_rollups')
+            .select('rollup, banked_quarters')
+            .eq('artist_id', bank.artistId)
+            .maybeSingle();
+        if (readErr) throw readErr;
+
+        const prev = existing?.rollup && typeof existing.rollup === 'object' ? existing.rollup : {};
+        const storefronts = { ...(prev.storefronts || {}) };
+        if (!prev.storefronts && sf !== 'global' && (prev.orders || prev.revenue || prev.revenueAmount)) {
+            storefronts.global = contributionFromRollup(prev, 'global');
+        }
+        storefronts[sf] = contributionFromRollup({
+            ...rollup,
+            storefrontLabel: rollup.storefrontLabel
+        }, sf);
+        const merged = sumStorefrontRollup(storefronts);
+        merged.computedAt = new Date().toISOString();
+        const banked = Array.from(new Set([...(existing?.banked_quarters || []), ...(summary.bankedQuarters || [])]));
         await client.from('artist_rollups').upsert({
             artist_id: bank.artistId,
-            rollup,
-            banked_quarters: summary.bankedQuarters,
-            active_quarter: summary.activeQuarter,
-            updated_at: new Date().toISOString()
+            rollup: merged,
+            banked_quarters: sf === 'global' ? summary.bankedQuarters : banked,
+            active_quarter: sf === 'global' ? summary.activeQuarter : (prev.activeQuarter || summary.activeQuarter),
+            updated_at: merged.computedAt
         }, { onConflict: 'artist_id' });
+        return merged;
     }
 
     async function listArtists(client) {
